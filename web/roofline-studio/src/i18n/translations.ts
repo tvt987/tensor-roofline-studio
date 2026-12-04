@@ -56,6 +56,7 @@ export interface StudioTranslations {
   canvasOomTag: string;
   canvasCamIso: string;
   canvasCamTop: string;
+  canvasCamEdge: string;
   canvasSeqsPlaced: string;
   canvasUtilization: string;
   canvasFragWaste: string;
@@ -179,6 +180,13 @@ export interface StudioTranslations {
   footerLeft: string;
   footerRightPrefix: string;
   footerSourceLink: string;
+  shortcutTitle: string;
+  shortcutTabs: string;
+  shortcutPlayPause: string;
+  shortcutResetCam: string;
+  shortcutLang: string;
+  shortcutLegend: string;
+  shortcutClose: string;
 }
 
 export const TRANSLATIONS: Record<Locale, StudioTranslations> = {
@@ -238,6 +246,7 @@ export const TRANSLATIONS: Record<Locale, StudioTranslations> = {
     canvasOomTag: "HBM OOM OVERFLOW",
     canvasCamIso: "CAM: ISOMETRIC",
     canvasCamTop: "CAM: DIE TOP",
+    canvasCamEdge: "CAM: EDGE SLAB",
     canvasSeqsPlaced: "SEQS PLACED",
     canvasUtilization: "UTILIZATION",
     canvasFragWaste: "FRAG WASTE",
@@ -361,6 +370,13 @@ export const TRANSLATIONS: Record<Locale, StudioTranslations> = {
     footerLeft: "TENSOR ROOFLINE STUDIO V3.0 // DETERMINISTIC LLM SERVING PHYSICS BY TRUONG VAN TINH",
     footerRightPrefix: "BACKEND: PYTHON 3.12 FASTAPI + PYTEST // FRONTEND: REACT 19 + THREE.JS + VITEST // ",
     footerSourceLink: "SOURCE & ADR 001-003",
+    shortcutTitle: "STUDIO KEYBOARD SHORTCUTS",
+    shortcutTabs: "Switch Tabs",
+    shortcutPlayPause: "Play / Pause 3D",
+    shortcutResetCam: "Reset Camera",
+    shortcutLang: "Toggle EN / VI",
+    shortcutLegend: "Shortcut Legend",
+    shortcutClose: "ESC",
   },
   vi: {
     brandSub: "Vật lý suy luận GPU // PagedAttention 3D // DistServe & NVFP4 SLA",
@@ -418,6 +434,7 @@ export const TRANSLATIONS: Record<Locale, StudioTranslations> = {
     canvasOomTag: "TRÀN BỘ NHỚ HBM OOM",
     canvasCamIso: "GÓC: PHỐI CẢNH 3D",
     canvasCamTop: "GÓC: MẶT TRÊN DIE",
+    canvasCamEdge: "GÓC: CẠNH TẦNG HBM",
     canvasSeqsPlaced: "CHUỖI ĐÃ NẠP",
     canvasUtilization: "HIỆU SUẤT",
     canvasFragWaste: "PHÂN MẢNH",
@@ -541,5 +558,12 @@ export const TRANSLATIONS: Record<Locale, StudioTranslations> = {
     footerLeft: "TENSOR ROOFLINE STUDIO V3.0 // ĐỘNG CƠ VẬT LÝ LLM BỞI TRƯƠNG VĂN TÌNH",
     footerRightPrefix: "BACKEND: PYTHON 3.12 FASTAPI + PYTEST // FRONTEND: REACT 19 + THREE.JS + VITEST // ",
     footerSourceLink: "MÃ NGUỒN & ADR 001-003",
+    shortcutTitle: "PHÍM TẮT STUDIO PRO",
+    shortcutTabs: "Chuyển Tab",
+    shortcutPlayPause: "Chạy / Dừng 3D",
+    shortcutResetCam: "Đặt lại Camera",
+    shortcutLang: "Đổi EN / VI",
+    shortcutLegend: "Bảng phím tắt",
+    shortcutClose: "ESC",
   },
 };

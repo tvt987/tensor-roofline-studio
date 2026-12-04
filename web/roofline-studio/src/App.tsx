@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { SiliconSkeleton } from "./components/SiliconSkeleton";
 import {
   allocatePagedBlocks,
@@ -30,6 +30,9 @@ export function App() {
   const [locale, setLocale] = useState<Locale>("en");
   const [params, setParams] = useState<RooflineParams>(WORKLOAD_PRESETS[0].params);
   const [activeTab, setActiveTab] = useState<StudioTab>("roofline");
+  const [stagePaused, setStagePaused] = useState(false);
+  const [cameraResetTick, setCameraResetTick] = useState(0);
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   // Tab 04: Disaggregated Prefill-Decode (DistServe) controls
   const [totalClusterGpus, setTotalClusterGpus] = useState<number>(8);
@@ -120,6 +123,41 @@ export function App() {
   const weightsPct = Math.min(100, (analysis.weightsGb / analysis.totalVramGb) * 100);
   const kvPct = Math.min(100 - weightsPct, (analysis.kvPoolGb / analysis.totalVramGb) * 100);
 
+  useEffect(() => {
+    const TAB_ORDER: readonly StudioTab[] = ["roofline", "speculative", "finops", "disaggregated", "queue"];
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key >= "1" && e.key <= "5") {
+        const nextTab = TAB_ORDER[Number(e.key) - 1];
+        if (nextTab) setActiveTab(nextTab);
+      } else if (e.code === "Space" || e.key === " ") {
+        e.preventDefault();
+        setStagePaused((p) => !p);
+      } else if (e.key === "r" || e.key === "R") {
+        setCameraResetTick((c) => c + 1);
+      } else if (e.key === "l" || e.key === "L") {
+        setLocale((prev) => (prev === "en" ? "vi" : "en"));
+      } else if (e.key === "?") {
+        setShowShortcuts((s) => !s);
+      } else if (e.key === "Escape") {
+        setShowShortcuts(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <div className="studio-shell">
       <header className="topbar">
@@ -171,6 +209,17 @@ export function App() {
             >
               {t.portfolioHub}
             </a>
+            <button
+              type="button"
+              data-testid="shortcuts-toggle-btn"
+              onClick={() => setShowShortcuts((s) => !s)}
+              aria-expanded={showShortcuts}
+              title={t.shortcutLegend}
+              className={`pill ${showShortcuts ? "accent-copper" : ""}`}
+              style={{ cursor: "pointer" }}
+            >
+              ?
+            </button>
           </div>
         </div>
       </header>
@@ -509,6 +558,9 @@ export function App() {
                         pagedAttention={params.pagedAttention}
                         oom={analysis.oom}
                         t={t}
+                        paused={stagePaused}
+                        cameraResetTick={cameraResetTick}
+                        onTogglePause={() => setStagePaused((p) => !p)}
                       />
                     </Suspense>
                   </div>
@@ -525,7 +577,7 @@ export function App() {
                 </div>
 
                 {/* HBM Budget Breakdown Panel */}
-                <div className="panel">
+                <div className="panel cv-auto">
                   <div className="panel-header">
                     <h2 className="panel-title">{t.panelMemoryTitle}</h2>
                     <span className={`pill ${analysis.oom ? "accent-crimson" : "accent-emerald"}`}>
@@ -629,6 +681,48 @@ export function App() {
           </a>
         </span>
       </footer>
+
+      {showShortcuts && (
+        <aside
+          data-testid="shortcut-legend-pill"
+          className="shortcut-popover"
+          aria-label={t.shortcutTitle}
+        >
+          <div className="panel-header" style={{ paddingBottom: 6 }}>
+            <span style={{ fontWeight: 700, color: "#ff8547", fontSize: 10 }}>{t.shortcutTitle}</span>
+            <button
+              type="button"
+              onClick={() => setShowShortcuts(false)}
+              className="preset-chip"
+              style={{ padding: "2px 6px", fontSize: 9 }}
+            >
+              {t.shortcutClose}
+            </button>
+          </div>
+          <div className="shortcut-grid">
+            <div className="shortcut-row">
+              <span>{t.shortcutTabs}</span>
+              <kbd className="shortcut-kbd">1-5</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcutPlayPause}</span>
+              <kbd className="shortcut-kbd">Space</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcutResetCam}</span>
+              <kbd className="shortcut-kbd">R</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcutLang}</span>
+              <kbd className="shortcut-kbd">L</kbd>
+            </div>
+            <div className="shortcut-row" style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--border-subtle)", paddingTop: 6 }}>
+              <span>{t.shortcutLegend}</span>
+              <kbd className="shortcut-kbd">?</kbd>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
