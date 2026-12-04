@@ -1,11 +1,16 @@
 import React from "react";
 import type { RooflineAnalysis } from "../engines/rooflineEngine";
+import { TRANSLATIONS, type StudioTranslations } from "../i18n/translations";
 
 interface RooflineChartCanvasProps {
   analysis: RooflineAnalysis;
+  t?: StudioTranslations;
 }
 
-export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analysis }) => {
+export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({
+  analysis,
+  t = TRANSLATIONS.en,
+}) => {
   const width = 620;
   const height = 360;
   const padL = 66;
@@ -22,17 +27,18 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
 
   const xScale = (oi: number) => {
     const clamped = Math.max(minOi, Math.min(maxOi, oi));
-    const ratio = (Math.log10(clamped) - Math.log10(minOi)) / (Math.log10(maxOi) - Math.log10(minOi));
+    const ratio =
+      (Math.log10(clamped) - Math.log10(minOi)) / (Math.log10(maxOi) - Math.log10(minOi));
     return padL + ratio * plotW;
   };
 
   const yScale = (tf: number) => {
     const clamped = Math.max(minTf, Math.min(maxTf, tf));
-    const ratio = (Math.log10(clamped) - Math.log10(minTf)) / (Math.log10(maxTf) - Math.log10(minTf));
+    const ratio =
+      (Math.log10(clamped) - Math.log10(minTf)) / (Math.log10(maxTf) - Math.log10(minTf));
     return padT + plotH - ratio * plotH;
   };
 
-  // Roofline polyline across log-spaced operational intensities
   const roofPoints: string[] = [];
   const samples = 48;
   for (let i = 0; i <= samples; i++) {
@@ -51,7 +57,7 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
   const decodeY = yScale(analysis.decodeAchievedTflops);
 
   const oiTicks = [1, 10, 100, 1000];
-  const tfTicks = [10, 100, 1000, 4000].filter((v) => v <= maxTf);
+  const tfTicks = [10, 100, 1000, 4000, 16000].filter((v) => v <= maxTf);
 
   const formatOi = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`);
   const ridgeNearRight = ridgeX > padL + plotW - 140;
@@ -60,7 +66,10 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div className="canvas-frame" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div
+        className="canvas-frame"
+        style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
+      >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           style={{ width: "100%", height: "100%", display: "block" }}
@@ -74,7 +83,6 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             </linearGradient>
           </defs>
 
-          {/* Background grid */}
           {oiTicks.map((tick) => {
             const x = xScale(tick);
             return (
@@ -127,8 +135,14 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             );
           })}
 
-          {/* Axes */}
-          <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#475569" strokeWidth="1.2" />
+          <line
+            x1={padL}
+            y1={padT}
+            x2={padL}
+            y2={padT + plotH}
+            stroke="#475569"
+            strokeWidth="1.2"
+          />
           <line
             x1={padL}
             y1={padT + plotH}
@@ -138,13 +152,11 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             strokeWidth="1.2"
           />
 
-          {/* Shaded feasible region under roofline */}
           <polygon
             points={`${padL},${padT + plotH} ${roofPoints.join(" ")} ${padL + plotW},${padT + plotH}`}
             fill="url(#roofFill)"
           />
 
-          {/* Roofline curve */}
           <polyline
             points={roofPoints.join(" ")}
             fill="none"
@@ -152,7 +164,6 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             strokeWidth="2.6"
           />
 
-          {/* Ridge point vertical drop line */}
           <line
             x1={ridgeX}
             y1={ceilingY}
@@ -175,7 +186,6 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             RIDGE {formatOi(analysis.ridgePointFlopsPerByte)} F/B
           </text>
 
-          {/* Decode operating point (Memory-BW bound typically) */}
           <circle cx={decodeX} cy={decodeY} r="10" fill="rgba(0, 216, 255, 0.22)" />
           <circle cx={decodeX} cy={decodeY} r="5" fill="#00d8ff" stroke="#06070a" strokeWidth="1.5" />
           <text
@@ -190,7 +200,6 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             DECODE ({formatOi(analysis.decodeOi)} F/B)
           </text>
 
-          {/* Prefill operating point (Compute bound typically) */}
           <circle cx={prefillX} cy={prefillY} r="10" fill="rgba(16, 185, 129, 0.24)" />
           <circle cx={prefillX} cy={prefillY} r="5" fill="#10b981" stroke="#06070a" strokeWidth="1.5" />
           <text
@@ -205,27 +214,26 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
             PREFILL ({formatOi(analysis.prefillOi)} F/B)
           </text>
 
-          {/* Axis labels */}
           <text
             x={padL + plotW / 2}
             y={height - 10}
             fill="#94a3b8"
-            fontSize="10.5"
+            fontSize="10"
             fontFamily="JetBrains Mono, monospace"
             textAnchor="middle"
           >
-            OPERATIONAL INTENSITY (FLOPs / HBM BYTE) — LOG SCALE
+            {t.axisOperationalIntensity}
           </text>
           <text
             x={18}
             y={padT + plotH / 2}
             fill="#94a3b8"
-            fontSize="10.5"
+            fontSize="10"
             fontFamily="JetBrains Mono, monospace"
             textAnchor="middle"
             transform={`rotate(-90 18 ${padT + plotH / 2})`}
           >
-            ACHIEVED TFLOPS (LOG)
+            {t.axisAchievedTflops}
           </text>
         </svg>
       </div>
@@ -233,17 +241,19 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
       <div className="legend-row">
         <span className="legend-item">
           <span className="swatch" style={{ background: "#ff5500" }} />
-          Effective Ceiling: {analysis.effTflops} TFLOPS / {analysis.effBwTbS} TB/s HBM
+          {t.legendCeiling}: {analysis.effTflops} TFLOPS / {analysis.effBwTbS} TB/s HBM
         </span>
         <span className="legend-item">
           <span className="swatch" style={{ background: "#10b981" }} />
-          Prefill: {analysis.prefillRegime.replace(/_/g, " ")}
+          {t.legendPrefill}: {analysis.prefillRegime.replace(/_/g, " ")}
         </span>
         <span className="legend-item">
           <span className="swatch" style={{ background: "#00d8ff" }} />
-          Decode: {analysis.decodeRegime.replace(/_/g, " ")}
+          {t.legendDecode}: {analysis.decodeRegime.replace(/_/g, " ")}
         </span>
       </div>
     </div>
   );
 };
+
+export default RooflineChartCanvas;

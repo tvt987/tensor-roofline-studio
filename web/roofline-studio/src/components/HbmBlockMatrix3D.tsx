@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { BlockState, PagedBlockAllocation } from "../engines/rooflineEngine";
+import { TRANSLATIONS, type StudioTranslations } from "../i18n/translations";
 
 interface HbmBlockMatrix3DProps {
   allocation: PagedBlockAllocation;
   pagedAttention: boolean;
   oom: boolean;
+  t?: StudioTranslations;
 }
 
 const STATE_COLOR: Record<BlockState, number> = {
@@ -19,6 +21,7 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
   allocation,
   pagedAttention,
   oom,
+  t = TRANSLATIONS.en,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const meshesRef = useRef<THREE.Mesh[]>([]);
@@ -46,7 +49,7 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
     const height = Math.max(280, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
-    container.innerHTML = "";
+    container.replaceChildren();
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -104,15 +107,15 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
     meshesRef.current = meshes;
 
     let animId = 0;
-    let t = 0;
+    let tStep = 0;
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      t += 0.008;
+      tStep += 0.008;
 
       const targetRadius = orbitModeRef.current === "top" ? 2.8 : 15.8;
       const targetY = orbitModeRef.current === "top" ? 17.5 : 10.2;
-      const desiredX = Math.cos(t * 0.55) * targetRadius;
-      const desiredZ = Math.sin(t * 0.55) * targetRadius;
+      const desiredX = Math.cos(tStep * 0.55) * targetRadius;
+      const desiredZ = Math.sin(tStep * 0.55) * targetRadius;
       camera.position.x += (desiredX - camera.position.x) * 0.05;
       camera.position.y += (targetY - camera.position.y) * 0.05;
       camera.position.z += (desiredZ - camera.position.z) * 0.05;
@@ -192,14 +195,16 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
             top: 10,
             left: 10,
             display: "flex",
+            flexWrap: "wrap",
             gap: 6,
             alignItems: "center",
+            maxWidth: "calc(100% - 140px)",
           }}
         >
           <span className={`pill ${pagedAttention ? "accent-cyan" : "accent-crimson"}`}>
-            {pagedAttention ? "PAGEDATTENTION 16-TOK BLOCKS" : "NAIVE CONTIGUOUS PRE-ALLOC"}
+            {pagedAttention ? t.canvasPagedTag : t.canvasContigTag}
           </span>
-          {oom && <span className="pill accent-crimson">HBM OOM OVERFLOW</span>}
+          {oom && <span className="pill accent-crimson">{t.canvasOomTag}</span>}
         </div>
         <button
           type="button"
@@ -207,7 +212,7 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
           onClick={() => setOrbitMode((m) => (m === "isometric" ? "top" : "isometric"))}
           style={{ position: "absolute", top: 10, right: 10 }}
         >
-          CAM: {orbitMode === "isometric" ? "ISOMETRIC" : "DIE TOP"}
+          {orbitMode === "isometric" ? t.canvasCamIso : t.canvasCamTop}
         </button>
         <div
           style={{
@@ -216,21 +221,25 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
             left: 10,
             right: 10,
             display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
             justifyContent: "space-between",
             fontFamily: "var(--font-mono)",
             fontSize: 11,
             color: "#cbd5e1",
-            background: "rgba(6, 7, 10, 0.78)",
+            background: "rgba(6, 7, 10, 0.82)",
             border: "1px solid rgba(148, 163, 184, 0.2)",
             padding: "6px 10px",
           }}
         >
           <span>
-            SEQS PLACED: {allocation.placedSequences}/{allocation.requestedSequences}
+            {t.canvasSeqsPlaced}: {allocation.placedSequences}/{allocation.requestedSequences}
           </span>
-          <span>UTILIZATION: {allocation.utilizationPct}%</span>
+          <span>
+            {t.canvasUtilization}: {allocation.utilizationPct}%
+          </span>
           <span style={{ color: allocation.fragmentationPct > 10 ? "#fb7185" : "#34d399" }}>
-            FRAG WASTE: {allocation.fragmentationPct}%
+            {t.canvasFragWaste}: {allocation.fragmentationPct}%
           </span>
         </div>
       </div>
@@ -238,21 +247,23 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
       <div className="legend-row">
         <span className="legend-item">
           <span className="swatch" style={{ background: "#00d8ff" }} />
-          Shared CoW Prefix ({allocation.sharedBlocks})
+          {t.legendSharedCow} ({allocation.sharedBlocks})
         </span>
         <span className="legend-item">
           <span className="swatch" style={{ background: "#10b981" }} />
-          Active KV Pages ({allocation.activeBlocks - allocation.sharedBlocks})
+          {t.legendActiveKv} ({allocation.activeBlocks - allocation.sharedBlocks})
         </span>
         <span className="legend-item">
           <span className="swatch" style={{ background: "#f43f5e" }} />
-          Wasted Contiguous Fragmentation ({allocation.wastedBlocks})
+          {t.legendWastedFrag} ({allocation.wastedBlocks})
         </span>
         <span className="legend-item">
           <span className="swatch" style={{ background: "#1e293b", border: "1px solid #475569" }} />
-          Free HBM Pages ({allocation.freeBlocks})
+          {t.legendFreePages} ({allocation.freeBlocks})
         </span>
       </div>
     </div>
   );
 };
+
+export default HbmBlockMatrix3D;

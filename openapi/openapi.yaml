@@ -1,0 +1,624 @@
+openapi: 3.1.0
+info:
+  title: Tensor Roofline Studio API
+  version: 3.0.0
+  summary: Deterministic GPU Roofline, 3D HBM PagedAttention, DistServe Disaggregation, M/G/1 Queue SLA & Blackwell NVFP4 Engine
+  description: >-
+    Production physics API for LLM serving capacity planning across 6 NVIDIA accelerators
+    (RTX 4090, L40S, A100 80GB, H100 80GB, H200 141GB HBM3e, B200 192GB HBM3e) and 5
+    foundation models. Supports PagedAttention 16-token block allocation, Disaggregated
+    Prefill-Decode (DistServe / Splitwise) cluster sizing over NVLink 5 vs InfiniBand NDR,
+    and Continuous Batching M/G/1 Pollaczek-Khinchine Queueing SLA with Blackwell NVFP4.
+  contact:
+    name: Truong Van Tinh
+    url: https://tvt987.github.io/tensor-roofline-studio/
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8000
+    description: Local FastAPI Roofline Physics Engine
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Service health and supported hardware/model catalogs
+      tags: [Health]
+      responses:
+        "200":
+          description: Healthy engine status with available GPU, model, interconnect, and precision catalogs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/roofline:
+    post:
+      operationId: computeRoofline
+      summary: Compute Log-Log GPU Roofline, VRAM budget, Speculative Decoding & vLLM CLI
+      tags: [Roofline]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RooflineRequest"
+      responses:
+        "200":
+          description: Deterministic roofline, memory partitioning, speculative gain, and FinOps telemetry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RooflineResponse"
+        "400":
+          description: Unknown GPU, model, or precision identifier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/paged-blocks:
+    get:
+      operationId: getPagedBlocks
+      summary: Simulate 16-token physical HBM KV-cache block allocation (PagedAttention vs Contiguous)
+      tags: [PagedAttention]
+      parameters:
+        - name: total_blocks
+          in: query
+          schema:
+            type: integer
+            default: 128
+            minimum: 8
+            maximum: 1024
+        - name: active_sequences
+          in: query
+          schema:
+            type: integer
+            default: 16
+            minimum: 1
+            maximum: 256
+        - name: tokens_per_seq
+          in: query
+          schema:
+            type: integer
+            default: 96
+            minimum: 16
+            maximum: 4096
+        - name: paged_attention
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "200":
+          description: Deterministic 16-token block state matrix and fragmentation statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedBlocksResponse"
+  /api/v1/cluster/disaggregated:
+    post:
+      operationId: computeDisaggregatedCluster
+      summary: Simulate Disaggregated Prefill-Decode (DistServe / Splitwise) Cluster vs Colocated Baseline
+      tags: [ClusterPhysics]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DisaggregatedClusterRequest"
+      responses:
+        "200":
+          description: Disaggregated vs colocated P99 TPOT interference reduction, KV transfer breakdown, and split sweep
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisaggregatedClusterResponse"
+        "400":
+          description: Invalid GPU split, unknown GPU/model, or unknown interconnect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/cluster/queue-sla:
+    post:
+      operationId: computeQueueSla
+      summary: Continuous Batching M/G/1 Queueing SLA & Blackwell NVFP4 Quantization Matrix
+      tags: [ClusterPhysics]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueueSlaRequest"
+      responses:
+        "200":
+          description: Pollaczek-Khinchine queueing delay percentiles, TTFT/TPOT SLA attainment, hockey-stick curve, and 4-way precision matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueueSlaResponse"
+        "400":
+          description: Invalid arrival rate, SLA threshold, GPU, or model
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    WeightPrecision:
+      type: string
+      enum: [FP16, FP8, INT4_AWQ, NVFP4]
+    KvPrecision:
+      type: string
+      enum: [FP16, FP8_E4M3]
+    InterconnectType:
+      type: string
+      enum: [NVLINK_5, NVLINK_4, INFINIBAND_NDR, ROCE_400G]
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+    HealthResponse:
+      type: object
+      required: [service, version, status, gpus, models, interconnects, weight_precisions]
+      properties:
+        service:
+          type: string
+          examples: ["tensor-roofline-studio"]
+        version:
+          type: string
+          examples: ["3.0.0"]
+        status:
+          type: string
+          examples: ["ok"]
+        gpus:
+          type: array
+          items:
+            type: string
+        models:
+          type: array
+          items:
+            type: string
+        interconnects:
+          type: array
+          items:
+            type: string
+        weight_precisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeightPrecision"
+    RooflineRequest:
+      type: object
+      properties:
+        gpu_id:
+          type: string
+          default: H100_80
+        model_id:
+          type: string
+          default: LLAMA33_70B
+        tensor_parallel:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 2
+        weight_precision:
+          $ref: "#/components/schemas/WeightPrecision"
+          default: FP8
+        kv_precision:
+          $ref: "#/components/schemas/KvPrecision"
+          default: FP8_E4M3
+        batch_size:
+          type: integer
+          minimum: 1
+          maximum: 512
+          default: 32
+        prompt_tokens:
+          type: integer
+          minimum: 64
+          maximum: 131072
+          default: 2048
+        output_tokens:
+          type: integer
+          minimum: 16
+          maximum: 16384
+          default: 512
+        paged_attention:
+          type: boolean
+          default: true
+        prefix_cache_ratio:
+          type: number
+          minimum: 0.0
+          maximum: 0.85
+          default: 0.35
+        speculative_k:
+          type: integer
+          minimum: 0
+          maximum: 8
+          default: 4
+        speculative_alpha:
+          type: number
+          minimum: 0.0
+          maximum: 0.96
+          default: 0.72
+    RooflineResponse:
+      type: object
+      required:
+        - gpu
+        - model
+        - weight_precision
+        - nvfp4_native
+        - tensor_parallel
+        - oom
+        - total_vram_gb
+        - weights_gb
+        - kv_pool_gb
+        - vram_utilization_pct
+        - kv_waste_pct
+        - max_batch_fit
+        - eff_tflops
+        - eff_bw_tb_s
+        - ridge_point_flops_per_byte
+        - prefill_oi
+        - decode_oi
+        - prefill_regime
+        - decode_regime
+        - ttft_ms
+        - tpot_ms
+        - speculative_speedup
+        - expected_tokens_per_step
+        - throughput_tok_s
+        - cluster_hourly_usd
+        - cost_per_1m_tokens_usd
+        - vllm_command
+      properties:
+        gpu: { type: string }
+        model: { type: string }
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision" }
+        nvfp4_native: { type: boolean }
+        tensor_parallel: { type: integer }
+        oom: { type: boolean }
+        total_vram_gb: { type: number }
+        weights_gb: { type: number }
+        kv_pool_gb: { type: number }
+        vram_utilization_pct: { type: number }
+        kv_waste_pct: { type: number }
+        max_batch_fit: { type: integer }
+        eff_tflops: { type: number }
+        eff_bw_tb_s: { type: number }
+        ridge_point_flops_per_byte: { type: number }
+        prefill_oi: { type: number }
+        decode_oi: { type: number }
+        prefill_regime: { type: string, enum: [COMPUTE_BOUND, MEMORY_BANDWIDTH_BOUND] }
+        decode_regime: { type: string, enum: [COMPUTE_BOUND, MEMORY_BANDWIDTH_BOUND] }
+        ttft_ms: { type: number }
+        tpot_ms: { type: number }
+        speculative_speedup: { type: number }
+        expected_tokens_per_step: { type: number }
+        throughput_tok_s: { type: number }
+        cluster_hourly_usd: { type: number }
+        cost_per_1m_tokens_usd: { type: number }
+        vllm_command: { type: string }
+    PagedBlocksResponse:
+      type: object
+      required:
+        - total_blocks
+        - placed_sequences
+        - requested_sequences
+        - active_blocks
+        - wasted_blocks
+        - free_blocks
+        - utilization_pct
+        - fragmentation_pct
+        - blocks
+      properties:
+        total_blocks: { type: integer }
+        placed_sequences: { type: integer }
+        requested_sequences: { type: integer }
+        active_blocks: { type: integer }
+        wasted_blocks: { type: integer }
+        free_blocks: { type: integer }
+        utilization_pct: { type: number }
+        fragmentation_pct: { type: number }
+        blocks:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 3 }
+    DisaggregatedClusterRequest:
+      type: object
+      properties:
+        gpu_id: { type: string, default: H100_80 }
+        model_id: { type: string, default: LLAMA33_70B }
+        total_gpus: { type: integer, minimum: 2, maximum: 64, default: 8 }
+        prefill_gpus: { type: integer, minimum: 1, maximum: 63, default: 3 }
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision", default: FP8 }
+        kv_precision: { $ref: "#/components/schemas/KvPrecision", default: FP8_E4M3 }
+        interconnect: { $ref: "#/components/schemas/InterconnectType", default: NVLINK_5 }
+        batch_size: { type: integer, minimum: 1, maximum: 512, default: 32 }
+        prompt_tokens: { type: integer, minimum: 64, maximum: 131072, default: 4096 }
+        output_tokens: { type: integer, minimum: 16, maximum: 16384, default: 512 }
+        prefix_cache_ratio: { type: number, minimum: 0.0, maximum: 0.85, default: 0.35 }
+    KvTransferBreakdown:
+      type: object
+      required:
+        - interconnect_id
+        - name
+        - raw_bw_gb_s
+        - effective_bw_gb_s
+        - rdma_setup_ms
+        - serialization_ms
+        - wire_transfer_ms
+        - total_kv_transfer_ms
+        - pipelined_kv_overhead_ms
+      properties:
+        interconnect_id: { $ref: "#/components/schemas/InterconnectType" }
+        name: { type: string }
+        raw_bw_gb_s: { type: number }
+        effective_bw_gb_s: { type: number }
+        rdma_setup_ms: { type: number }
+        serialization_ms: { type: number }
+        wire_transfer_ms: { type: number }
+        total_kv_transfer_ms: { type: number }
+        pipelined_kv_overhead_ms: { type: number }
+    DisaggregatedSplitPoint:
+      type: object
+      required:
+        - prefill_gpus
+        - decode_gpus
+        - prefill_pool_oom
+        - decode_pool_oom
+        - disagg_ttft_ms
+        - disagg_prefill_compute_ms
+        - disagg_p50_tpot_ms
+        - disagg_p99_tpot_ms
+        - p99_tpot_reduction_pct
+        - prefill_pool_rps
+        - decode_pool_rps
+        - disagg_goodput_rps
+        - goodput_gain_pct
+        - bottleneck_pool
+      properties:
+        prefill_gpus: { type: integer }
+        decode_gpus: { type: integer }
+        prefill_pool_oom: { type: boolean }
+        decode_pool_oom: { type: boolean }
+        disagg_ttft_ms: { type: number }
+        disagg_prefill_compute_ms: { type: number }
+        disagg_p50_tpot_ms: { type: number }
+        disagg_p99_tpot_ms: { type: number }
+        p99_tpot_reduction_pct: { type: number }
+        prefill_pool_rps: { type: number }
+        decode_pool_rps: { type: number }
+        disagg_goodput_rps: { type: number }
+        goodput_gain_pct: { type: number }
+        bottleneck_pool:
+          type: string
+          enum: [BALANCED, PREFILL_BOUND, DECODE_BOUND, PREFILL_OOM, DECODE_OOM]
+    DisaggregatedClusterResponse:
+      type: object
+      required:
+        - gpu
+        - model
+        - weight_precision
+        - kv_precision
+        - interconnect
+        - interconnect_name
+        - total_gpus
+        - prefill_gpus
+        - decode_gpus
+        - optimal_prefill_gpus
+        - optimal_decode_gpus
+        - cluster_hourly_usd
+        - kv_transfer_mb
+        - kv_transfer_breakdown
+        - nvlink5_vs_ib_speedup
+        - interconnect_comparison
+        - colocated_ttft_ms
+        - colocated_p50_tpot_ms
+        - colocated_p99_tpot_ms
+        - colocated_prefill_stall_ms
+        - colocated_goodput_rps
+        - disagg_ttft_ms
+        - disagg_prefill_compute_ms
+        - disagg_p50_tpot_ms
+        - disagg_p99_tpot_ms
+        - p99_tpot_reduction_pct
+        - prefill_pool_rps
+        - decode_pool_rps
+        - disagg_goodput_rps
+        - goodput_gain_pct
+        - prefill_pool_oom
+        - decode_pool_oom
+        - bottleneck_pool
+        - split_sweep
+      properties:
+        gpu: { type: string }
+        model: { type: string }
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision" }
+        kv_precision: { $ref: "#/components/schemas/KvPrecision" }
+        interconnect: { $ref: "#/components/schemas/InterconnectType" }
+        interconnect_name: { type: string }
+        total_gpus: { type: integer }
+        prefill_gpus: { type: integer }
+        decode_gpus: { type: integer }
+        optimal_prefill_gpus: { type: integer }
+        optimal_decode_gpus: { type: integer }
+        cluster_hourly_usd: { type: number }
+        kv_transfer_mb: { type: number }
+        kv_transfer_breakdown: { $ref: "#/components/schemas/KvTransferBreakdown" }
+        nvlink5_vs_ib_speedup: { type: number }
+        interconnect_comparison:
+          type: array
+          items: { $ref: "#/components/schemas/KvTransferBreakdown" }
+        colocated_ttft_ms: { type: number }
+        colocated_p50_tpot_ms: { type: number }
+        colocated_p99_tpot_ms: { type: number }
+        colocated_prefill_stall_ms: { type: number }
+        colocated_goodput_rps: { type: number }
+        disagg_ttft_ms: { type: number }
+        disagg_prefill_compute_ms: { type: number }
+        disagg_p50_tpot_ms: { type: number }
+        disagg_p99_tpot_ms: { type: number }
+        p99_tpot_reduction_pct: { type: number }
+        prefill_pool_rps: { type: number }
+        decode_pool_rps: { type: number }
+        disagg_goodput_rps: { type: number }
+        goodput_gain_pct: { type: number }
+        prefill_pool_oom: { type: boolean }
+        decode_pool_oom: { type: boolean }
+        bottleneck_pool: { type: string }
+        split_sweep:
+          type: array
+          items: { $ref: "#/components/schemas/DisaggregatedSplitPoint" }
+    QueueSlaRequest:
+      type: object
+      properties:
+        gpu_id: { type: string, default: B200_192 }
+        model_id: { type: string, default: LLAMA33_70B }
+        tensor_parallel: { type: integer, minimum: 1, maximum: 8, default: 2 }
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision", default: NVFP4 }
+        kv_precision: { $ref: "#/components/schemas/KvPrecision", default: FP8_E4M3 }
+        arrival_rps: { type: number, exclusiveMinimum: 0.0, maximum: 500.0, default: 12.0 }
+        prompt_tokens: { type: integer, minimum: 64, maximum: 131072, default: 2048 }
+        output_tokens: { type: integer, minimum: 16, maximum: 16384, default: 512 }
+        max_batch_size: { type: integer, minimum: 1, maximum: 512, default: 64 }
+        paged_attention: { type: boolean, default: true }
+        prefix_cache_ratio: { type: number, minimum: 0.0, maximum: 0.85, default: 0.35 }
+        speculative_k: { type: integer, minimum: 0, maximum: 8, default: 4 }
+        speculative_alpha: { type: number, minimum: 0.0, maximum: 0.96, default: 0.72 }
+        ttft_sla_ms: { type: number, exclusiveMinimum: 10.0, maximum: 30000.0, default: 500.0 }
+        tpot_sla_ms: { type: number, exclusiveMinimum: 1.0, maximum: 500.0, default: 35.0 }
+        service_cv: { type: number, minimum: 0.1, maximum: 2.5, default: 0.85 }
+    HockeyStickPoint:
+      type: object
+      required:
+        - arrival_rps
+        - rho
+        - p50_ttft_ms
+        - p95_ttft_ms
+        - p99_ttft_ms
+        - p99_queue_wait_ms
+        - overall_sla_attainment_pct
+      properties:
+        arrival_rps: { type: number }
+        rho: { type: number }
+        p50_ttft_ms: { type: number }
+        p95_ttft_ms: { type: number }
+        p99_ttft_ms: { type: number }
+        p99_queue_wait_ms: { type: number }
+        overall_sla_attainment_pct: { type: number }
+    PrecisionMatrixRow:
+      type: object
+      required:
+        - weight_precision
+        - bytes_per_param
+        - nvfp4_native
+        - weights_gb
+        - oom
+        - eff_tflops
+        - throughput_tok_s
+        - service_rate_mu
+        - rho
+        - p99_ttft_ms
+        - p95_tpot_ms
+        - overall_sla_attainment_pct
+        - sla_pass
+        - cost_per_1m_tokens_usd
+      properties:
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision" }
+        bytes_per_param: { type: number }
+        nvfp4_native: { type: boolean }
+        weights_gb: { type: number }
+        oom: { type: boolean }
+        eff_tflops: { type: number }
+        throughput_tok_s: { type: number }
+        service_rate_mu: { type: number }
+        rho: { type: number }
+        p99_ttft_ms: { type: number }
+        p95_tpot_ms: { type: number }
+        overall_sla_attainment_pct: { type: number }
+        sla_pass: { type: boolean }
+        cost_per_1m_tokens_usd: { type: number }
+    QueueSlaResponse:
+      type: object
+      required:
+        - gpu
+        - model
+        - weight_precision
+        - kv_precision
+        - nvfp4_native
+        - tensor_parallel
+        - effective_batch_size
+        - service_cv
+        - ttft_sla_ms
+        - tpot_sla_ms
+        - service_rate_mu
+        - max_sustainable_rps
+        - mean_service_time_ms
+        - throughput_tok_s
+        - weights_gb
+        - cost_per_1m_tokens_usd
+        - arrival_rps
+        - rho
+        - stable
+        - saturated
+        - mean_queue_wait_ms
+        - p50_queue_wait_ms
+        - p95_queue_wait_ms
+        - p99_queue_wait_ms
+        - p50_ttft_ms
+        - p95_ttft_ms
+        - p99_ttft_ms
+        - p50_tpot_ms
+        - p95_tpot_ms
+        - p99_tpot_ms
+        - ttft_sla_attainment_pct
+        - tpot_sla_attainment_pct
+        - overall_sla_attainment_pct
+        - sla_pass
+        - alarm_state
+        - hockey_stick_curve
+        - precision_matrix
+      properties:
+        gpu: { type: string }
+        model: { type: string }
+        weight_precision: { $ref: "#/components/schemas/WeightPrecision" }
+        kv_precision: { $ref: "#/components/schemas/KvPrecision" }
+        nvfp4_native: { type: boolean }
+        tensor_parallel: { type: integer }
+        effective_batch_size: { type: integer }
+        service_cv: { type: number }
+        ttft_sla_ms: { type: number }
+        tpot_sla_ms: { type: number }
+        service_rate_mu: { type: number }
+        max_sustainable_rps: { type: number }
+        mean_service_time_ms: { type: number }
+        throughput_tok_s: { type: number }
+        weights_gb: { type: number }
+        cost_per_1m_tokens_usd: { type: number }
+        arrival_rps: { type: number }
+        rho: { type: number }
+        stable: { type: boolean }
+        saturated: { type: boolean }
+        mean_queue_wait_ms: { type: number }
+        p50_queue_wait_ms: { type: number }
+        p95_queue_wait_ms: { type: number }
+        p99_queue_wait_ms: { type: number }
+        p50_ttft_ms: { type: number }
+        p95_ttft_ms: { type: number }
+        p99_ttft_ms: { type: number }
+        p50_tpot_ms: { type: number }
+        p95_tpot_ms: { type: number }
+        p99_tpot_ms: { type: number }
+        ttft_sla_attainment_pct: { type: number }
+        tpot_sla_attainment_pct: { type: number }
+        overall_sla_attainment_pct: { type: number }
+        sla_pass: { type: boolean }
+        alarm_state:
+          type: string
+          enum: [HEALTHY, ELEVATED_LOAD, NEAR_SATURATION, SLA_BREACH, QUEUE_SATURATION, OOM_COLLAPSE]
+        hockey_stick_curve:
+          type: array
+          items: { $ref: "#/components/schemas/HockeyStickPoint" }
+        precision_matrix:
+          type: array
+          items: { $ref: "#/components/schemas/PrecisionMatrixRow" }

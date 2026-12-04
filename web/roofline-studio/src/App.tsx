@@ -1,70 +1,120 @@
-import React, { useMemo, useState } from "react";
-import { HbmBlockMatrix3D } from "./components/HbmBlockMatrix3D";
-import { RooflineChartCanvas } from "./components/RooflineChartCanvas";
+import React, { lazy, Suspense, useMemo, useState } from "react";
+import { SiliconSkeleton } from "./components/SiliconSkeleton";
 import {
   allocatePagedBlocks,
-  compareFleetAcrossGpus,
+  computeDisaggregatedCluster,
+  computeQueueSlaAnalysis,
   computeRooflineAnalysis,
   GPU_CATALOG,
   MODEL_CATALOG,
   WORKLOAD_PRESETS,
   type GpuId,
+  type InterconnectType,
   type KvPrecision,
   type ModelId,
   type RooflineParams,
   type WeightPrecision,
 } from "./engines/rooflineEngine";
+import { TRANSLATIONS, type Locale } from "./i18n/translations";
 
-type StudioTab = "roofline" | "speculative" | "finops";
+const HbmBlockMatrix3D = lazy(() => import("./components/HbmBlockMatrix3D"));
+const RooflineChartCanvas = lazy(() => import("./components/RooflineChartCanvas"));
+const SpeculativeLabTab = lazy(() => import("./components/SpeculativeLabTab"));
+const FinOpsDeployTab = lazy(() => import("./components/FinOpsDeployTab"));
+const DisaggregatedDistServeTab = lazy(() => import("./components/DisaggregatedDistServeTab"));
+const QueueSlaNvfp4Tab = lazy(() => import("./components/QueueSlaNvfp4Tab"));
+
+type StudioTab = "roofline" | "speculative" | "finops" | "disaggregated" | "queue";
 
 export function App() {
+  const [locale, setLocale] = useState<Locale>("en");
   const [params, setParams] = useState<RooflineParams>(WORKLOAD_PRESETS[0].params);
   const [activeTab, setActiveTab] = useState<StudioTab>("roofline");
-  const [copiedTarget, setCopiedTarget] = useState<"vllm" | "k8s" | null>(null);
+
+  // Tab 04: Disaggregated Prefill-Decode (DistServe) controls
+  const [totalClusterGpus, setTotalClusterGpus] = useState<number>(8);
+  const [prefillGpus, setPrefillGpus] = useState<number>(3);
+  const [interconnect, setInterconnect] = useState<InterconnectType>("NVLINK_5");
+
+  // Tab 05: Continuous Batching M/G/1 Queueing SLA controls
+  const [arrivalRps, setArrivalRps] = useState<number>(8.0);
+  const [ttftSlaMs, setTtftSlaMs] = useState<number>(500);
+  const [tpotSlaMs, setTpotSlaMs] = useState<number>(35);
+  const [serviceCv, setServiceCv] = useState<number>(0.85);
+
+  const t = TRANSLATIONS[locale];
 
   const analysis = useMemo(() => computeRooflineAnalysis(params), [params]);
 
   const blockAllocation = useMemo(() => {
     const seqsForMatrix = Math.max(4, Math.min(36, Math.round(params.batchSize / 2)));
-    const effectiveTokens = Math.min(192, Math.max(48, Math.round((params.promptTokens + params.outputTokens) / 32)));
-    const sharedBlocks = params.pagedAttention ? Math.max(2, Math.round(params.prefixCacheRatio * 14)) : 0;
-    return allocatePagedBlocks(128, seqsForMatrix, effectiveTokens, params.pagedAttention, sharedBlocks);
+    const effectiveTokens = Math.min(
+      192,
+      Math.max(48, Math.round((params.promptTokens + params.outputTokens) / 32))
+    );
+    const sharedBlocks = params.pagedAttention
+      ? Math.max(2, Math.round(params.prefixCacheRatio * 14))
+      : 0;
+    return allocatePagedBlocks(
+      128,
+      seqsForMatrix,
+      effectiveTokens,
+      params.pagedAttention,
+      sharedBlocks
+    );
   }, [params]);
 
-  const fleetRows = useMemo(() => compareFleetAcrossGpus(params), [params]);
+  const safePrefillGpus = Math.max(1, Math.min(totalClusterGpus - 1, prefillGpus));
 
-  // Sensitivity curve for Speculative Decoding (K = 0..8)
-  const specSweep = useMemo(() => {
-    return [0, 1, 2, 3, 4, 5, 6, 8].map((k) => {
-      const res = computeRooflineAnalysis({ ...params, speculativeK: k });
-      return {
-        k,
-        speedup: res.speculativeSpeedup,
-        expectedTokens: res.expectedTokensPerStep,
-        tpotMs: res.tpotMs,
-        throughputTokS: res.throughputTokS,
-        costPer1m: res.costPer1mTokensUsd,
-      };
-    });
-  }, [params]);
+  const disaggParams = useMemo(
+    () => ({
+      gpuId: params.gpuId,
+      modelId: params.modelId,
+      totalGpus: totalClusterGpus,
+      prefillGpus: safePrefillGpus,
+      weightPrecision: params.weightPrecision,
+      kvPrecision: params.kvPrecision,
+      interconnect,
+      batchSize: params.batchSize,
+      promptTokens: params.promptTokens,
+      outputTokens: params.outputTokens,
+      prefixCacheRatio: params.prefixCacheRatio,
+    }),
+    [params, totalClusterGpus, safePrefillGpus, interconnect]
+  );
 
-  // KV precision comparison (FP16 vs FP8_E4M3)
-  const kvCompare = useMemo(() => {
-    const fp16 = computeRooflineAnalysis({ ...params, kvPrecision: "FP16" });
-    const fp8 = computeRooflineAnalysis({ ...params, kvPrecision: "FP8_E4M3" });
-    const naive = computeRooflineAnalysis({ ...params, pagedAttention: false });
-    const paged = computeRooflineAnalysis({ ...params, pagedAttention: true });
-    return { fp16, fp8, naive, paged };
-  }, [params]);
+  const disaggAnalysis = useMemo(
+    () => computeDisaggregatedCluster(disaggParams),
+    [disaggParams]
+  );
 
-  const copyText = async (text: string, target: "vllm" | "k8s") => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      // Clipboard API may be blocked in non-secure/headless contexts
-    }
-    setCopiedTarget(target);
-    window.setTimeout(() => setCopiedTarget(null), 1800);
+  const queueParams = useMemo(
+    () => ({
+      gpuId: params.gpuId,
+      modelId: params.modelId,
+      tensorParallel: params.tensorParallel,
+      weightPrecision: params.weightPrecision,
+      kvPrecision: params.kvPrecision,
+      arrivalRps,
+      promptTokens: params.promptTokens,
+      outputTokens: params.outputTokens,
+      maxBatchSize: params.batchSize,
+      pagedAttention: params.pagedAttention,
+      prefixCacheRatio: params.prefixCacheRatio,
+      speculativeK: params.speculativeK,
+      speculativeAlpha: params.speculativeAlpha,
+      ttftSlaMs,
+      tpotSlaMs,
+      serviceCv,
+    }),
+    [params, arrivalRps, ttftSlaMs, tpotSlaMs, serviceCv]
+  );
+
+  const queueAnalysis = useMemo(() => computeQueueSlaAnalysis(queueParams), [queueParams]);
+
+  const handleChangeTotalGpus = (n: number) => {
+    setTotalClusterGpus(n);
+    setPrefillGpus((prev) => Math.max(1, Math.min(n - 1, prev)));
   };
 
   const weightsPct = Math.min(100, (analysis.weightsGb / analysis.totalVramGb) * 100);
@@ -78,16 +128,32 @@ export function App() {
             <div className="brand-die">TR</div>
             <div>
               <h1 className="brand-title">Tensor Roofline Studio</h1>
-              <div className="brand-sub">
-                GPU Inference Physics // PagedAttention 3D // vLLM &amp; Speculative FinOps
-              </div>
+              <div className="brand-sub">{t.brandSub}</div>
             </div>
           </div>
 
           <div className="top-badges">
-            <span className="pill accent-copper">FASTAPI + THREE.JS TWIN</span>
+            <div className="lang-toggle" role="group" aria-label="Language toggle">
+              <button
+                type="button"
+                className={`lang-btn ${locale === "en" ? "active" : ""}`}
+                onClick={() => setLocale("en")}
+                aria-pressed={locale === "en"}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`lang-btn ${locale === "vi" ? "active" : ""}`}
+                onClick={() => setLocale("vi")}
+                aria-pressed={locale === "vi"}
+              >
+                VI
+              </button>
+            </div>
+            <span className="pill accent-copper">{t.badgeTwin}</span>
             <span className={`pill ${analysis.oom ? "accent-crimson" : "accent-emerald"}`}>
-              {analysis.oom ? "STATUS: HBM OOM" : "STATUS: CLUSTER FIT"}
+              {analysis.oom ? t.statusOom : t.statusFit}
             </span>
             <a
               className="pill"
@@ -95,7 +161,7 @@ export function App() {
               target="_blank"
               rel="noreferrer"
             >
-              GITHUB REPO
+              {t.githubRepo}
             </a>
             <a
               className="pill accent-cyan"
@@ -103,7 +169,7 @@ export function App() {
               target="_blank"
               rel="noreferrer"
             >
-              PORTFOLIO HUB
+              {t.portfolioHub}
             </a>
           </div>
         </div>
@@ -117,7 +183,12 @@ export function App() {
               key={preset.id}
               type="button"
               className="preset-chip"
-              onClick={() => setParams(preset.params)}
+              onClick={() => {
+                setParams(preset.params);
+                if (preset.id === "b200-nvfp4-llama70b") {
+                  setArrivalRps(12.0);
+                }
+              }}
               title={preset.summary}
             >
               {preset.label}
@@ -128,7 +199,7 @@ export function App() {
         {/* Live Telemetry KPI Ribbon */}
         <section className="kpi-ribbon" aria-label="Cluster Physics Metrics">
           <div className={`kpi-card ${analysis.oom ? "crimson" : "copper"}`}>
-            <span className="kpi-label">HBM Utilization</span>
+            <span className="kpi-label">{t.kpiHbmUtil}</span>
             <span className="kpi-value">{analysis.vramUtilizationPct}%</span>
             <span className="kpi-detail">
               {(analysis.weightsGb + analysis.kvPoolGb).toFixed(1)} / {analysis.totalVramGb} GB
@@ -136,58 +207,78 @@ export function App() {
           </div>
 
           <div className="kpi-card cyan">
-            <span className="kpi-label">Throughput</span>
+            <span className="kpi-label">{t.kpiThroughput}</span>
             <span className="kpi-value">{analysis.throughputTokS.toLocaleString()}</span>
-            <span className="kpi-detail">tok/s @ batch {params.batchSize}</span>
+            <span className="kpi-detail">
+              {t.kpiTokPerSecBatch} {params.batchSize}
+            </span>
           </div>
 
           <div className="kpi-card emerald">
-            <span className="kpi-label">TTFT / TPOT</span>
+            <span className="kpi-label">{t.kpiTtftTpot}</span>
             <span className="kpi-value">{analysis.tpotMs} ms</span>
             <span className="kpi-detail">TTFT {analysis.ttftMs} ms</span>
           </div>
 
           <div className="kpi-card">
-            <span className="kpi-label">Ridge Point</span>
+            <span className="kpi-label">{t.kpiRidgePoint}</span>
             <span className="kpi-value">{analysis.ridgePointFlopsPerByte}</span>
-            <span className="kpi-detail">FLOPs / HBM Byte</span>
+            <span className="kpi-detail">{t.kpiFlopsPerByte}</span>
           </div>
 
           <div className="kpi-card cyan">
-            <span className="kpi-label">Speculative Gain</span>
+            <span className="kpi-label">{t.kpiSpecGain}</span>
             <span className="kpi-value">{analysis.speculativeSpeedup}x</span>
-            <span className="kpi-detail">E[tok] = {analysis.expectedTokensPerStep} / step</span>
+            <span className="kpi-detail">
+              E[tok] = {analysis.expectedTokensPerStep} {t.kpiPerStep}
+            </span>
           </div>
 
           <div className="kpi-card copper">
-            <span className="kpi-label">FinOps Unit Cost</span>
+            <span className="kpi-label">{t.kpiFinopsCost}</span>
             <span className="kpi-value">${analysis.costPer1mTokensUsd.toFixed(3)}</span>
-            <span className="kpi-detail">per 1M tok (${analysis.clusterHourlyUsd}/hr)</span>
+            <span className="kpi-detail">
+              {t.kpiPer1mTok} (${analysis.clusterHourlyUsd}/hr)
+            </span>
           </div>
         </section>
 
-        {/* Primary View Tabs */}
+        {/* Primary View Tabs (5 Views) */}
         <nav className="tab-bar" aria-label="Studio Views">
           <button
             type="button"
             className={`tab-btn ${activeTab === "roofline" ? "active" : ""}`}
             onClick={() => setActiveTab("roofline")}
           >
-            01 // 3D HBM PAGEDATTENTION &amp; ROOFLINE
+            {t.tab01}
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === "speculative" ? "active" : ""}`}
             onClick={() => setActiveTab("speculative")}
           >
-            02 // SPECULATIVE DECODING &amp; KV QUANTIZATION LAB
+            {t.tab02}
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === "finops" ? "active" : ""}`}
             onClick={() => setActiveTab("finops")}
           >
-            03 // CLUSTER FINOPS &amp; VLLM DEPLOY YAML
+            {t.tab03}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === "disaggregated" ? "active" : ""}`}
+            onClick={() => setActiveTab("disaggregated")}
+          >
+            {t.tab04}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === "queue" ? "active" : ""}`}
+            onClick={() => setActiveTab("queue")}
+          >
+            {t.tab05}
           </button>
         </nav>
 
@@ -195,13 +286,13 @@ export function App() {
           {/* Left Silicon Parameter Controls */}
           <aside className="panel" aria-label="Hardware and Workload Controls">
             <div className="panel-header">
-              <h2 className="panel-title">Silicon &amp; Model Topology</h2>
+              <h2 className="panel-title">{t.ctrlTopologyTitle}</h2>
               <span className="pill">{GPU_CATALOG[params.gpuId].arch}</span>
             </div>
 
             <div className="control-group">
               <label className="control-label" htmlFor="gpu-select">
-                Accelerator SKU
+                {t.ctrlGpuSku}
               </label>
               <select
                 id="gpu-select"
@@ -219,7 +310,7 @@ export function App() {
 
             <div className="control-group">
               <label className="control-label" htmlFor="model-select">
-                Foundation Model
+                {t.ctrlModel}
               </label>
               <select
                 id="model-select"
@@ -237,7 +328,7 @@ export function App() {
 
             <div className="control-group">
               <div className="control-row">
-                <span className="control-label">Tensor Parallel (TP)</span>
+                <span className="control-label">{t.ctrlTp}</span>
                 <span className="control-val">
                   {params.tensorParallel}x GPU ({analysis.totalVramGb} GB HBM)
                 </span>
@@ -257,37 +348,44 @@ export function App() {
             </div>
 
             <div className="control-group">
-              <span className="control-label">Weight Precision</span>
-              <div className="seg-group">
-                {(["FP16", "FP8", "INT4_AWQ"] as WeightPrecision[]).map((prec) => (
+              <div className="control-row">
+                <span className="control-label">{t.ctrlWeightPrec}</span>
+                {analysis.nvfp4Native && (
+                  <span className="pill accent-copper" style={{ padding: "2px 6px", fontSize: 10 }}>
+                    {t.ctrlNvfp4Badge}
+                  </span>
+                )}
+              </div>
+              <div className="seg-group seg-group-4">
+                {(["FP16", "FP8", "INT4_AWQ", "NVFP4"] as WeightPrecision[]).map((prec) => (
                   <button
                     key={prec}
                     type="button"
                     className={`seg-btn ${params.weightPrecision === prec ? "active-copper" : ""}`}
                     onClick={() => setParams((p) => ({ ...p, weightPrecision: prec }))}
                   >
-                    {prec}
+                    {prec === "INT4_AWQ" ? "INT4" : prec}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="control-group">
-              <span className="control-label">KV-Cache Allocator &amp; Dtype</span>
+              <span className="control-label">{t.ctrlKvAllocDtype}</span>
               <div className="seg-group">
                 <button
                   type="button"
                   className={`seg-btn ${params.pagedAttention ? "active" : ""}`}
                   onClick={() => setParams((p) => ({ ...p, pagedAttention: true }))}
                 >
-                  PAGEDATTENTION
+                  {t.ctrlPagedBtn}
                 </button>
                 <button
                   type="button"
                   className={`seg-btn ${!params.pagedAttention ? "active-crimson" : ""}`}
                   onClick={() => setParams((p) => ({ ...p, pagedAttention: false }))}
                 >
-                  CONTIGUOUS
+                  {t.ctrlContigBtn}
                 </button>
               </div>
               <div className="seg-group">
@@ -307,10 +405,10 @@ export function App() {
             <div className="control-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="batch-slider">
-                  Concurrent Batch Size
+                  {t.ctrlBatchSize}
                 </label>
                 <span className="control-val">
-                  {params.batchSize} seqs (max fit: {analysis.maxBatchFit})
+                  {params.batchSize} ({t.ctrlMaxFit}: {analysis.maxBatchFit})
                 </span>
               </div>
               <input
@@ -327,7 +425,7 @@ export function App() {
             <div className="control-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="prompt-slider">
-                  Prompt Context Tokens
+                  {t.ctrlPromptContext}
                 </label>
                 <span className="control-val">{params.promptTokens.toLocaleString()} tok</span>
               </div>
@@ -345,7 +443,7 @@ export function App() {
             <div className="control-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="prefix-slider">
-                  CoW Shared Prefix Cache
+                  {t.ctrlCowPrefix}
                 </label>
                 <span className="control-val">{Math.round(params.prefixCacheRatio * 100)}%</span>
               </div>
@@ -366,10 +464,10 @@ export function App() {
             <div className="control-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="spec-k-slider">
-                  Speculative Draft Lookahead (K)
+                  {t.ctrlSpecDraft}
                 </label>
                 <span className="control-val">
-                  K={params.speculativeK} (alpha={params.speculativeAlpha.toFixed(2)})
+                  K={params.speculativeK} (a={params.speculativeAlpha.toFixed(2)})
                 </span>
               </div>
               <input
@@ -396,37 +494,42 @@ export function App() {
           </aside>
 
           {/* Right Analytical Viewport */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
             {activeTab === "roofline" && (
               <>
                 <div className="visual-stack">
                   <div className="panel">
                     <div className="panel-header">
-                      <h2 className="panel-title">3D HBM VRAM Block Matrix (128 Physical Pages)</h2>
-                      <span className="pill">16 TOK / BLOCK</span>
+                      <h2 className="panel-title">{t.panel3dHbmTitle}</h2>
+                      <span className="pill">{t.panel3dHbmBadge}</span>
                     </div>
-                    <HbmBlockMatrix3D
-                      allocation={blockAllocation}
-                      pagedAttention={params.pagedAttention}
-                      oom={analysis.oom}
-                    />
+                    <Suspense fallback={<SiliconSkeleton variant="canvas" label={t.skeletonLoading} />}>
+                      <HbmBlockMatrix3D
+                        allocation={blockAllocation}
+                        pagedAttention={params.pagedAttention}
+                        oom={analysis.oom}
+                        t={t}
+                      />
+                    </Suspense>
                   </div>
 
                   <div className="panel">
                     <div className="panel-header">
-                      <h2 className="panel-title">Log-Log GPU Roofline (Prefill vs Decode)</h2>
+                      <h2 className="panel-title">{t.panelRooflineTitle}</h2>
                       <span className="pill accent-copper">{analysis.gpuShort}</span>
                     </div>
-                    <RooflineChartCanvas analysis={analysis} />
+                    <Suspense fallback={<SiliconSkeleton variant="canvas" label={t.skeletonLoading} />}>
+                      <RooflineChartCanvas analysis={analysis} t={t} />
+                    </Suspense>
                   </div>
                 </div>
 
                 {/* HBM Budget Breakdown Panel */}
                 <div className="panel">
                   <div className="panel-header">
-                    <h2 className="panel-title">HBM Memory Partitioning &amp; Bottleneck Diagnosis</h2>
+                    <h2 className="panel-title">{t.panelMemoryTitle}</h2>
                     <span className={`pill ${analysis.oom ? "accent-crimson" : "accent-emerald"}`}>
-                      KV FRAGMENTATION WASTE: {analysis.kvWastePct}%
+                      {t.panelKvWasteBadge}: {analysis.kvWastePct}%
                     </span>
                   </div>
 
@@ -434,12 +537,12 @@ export function App() {
                     <div
                       className="vram-seg-weights"
                       style={{ width: `${weightsPct}%` }}
-                      title={`Model Weights: ${analysis.weightsGb} GB`}
+                      title={`${t.legendWeights}: ${analysis.weightsGb} GB`}
                     />
                     <div
                       className="vram-seg-kv"
                       style={{ width: `${kvPct}%` }}
-                      title={`KV Cache Pool: ${analysis.kvPoolGb} GB`}
+                      title={`${t.legendKvPool}: ${analysis.kvPoolGb} GB`}
                     />
                     {analysis.oom && (
                       <div className="vram-seg-overflow" style={{ flex: 1 }} title="OOM Spill" />
@@ -449,238 +552,80 @@ export function App() {
                   <div className="legend-row">
                     <span className="legend-item">
                       <span className="swatch" style={{ background: "#ff5500" }} />
-                      Weights + Activations: {analysis.weightsGb} GB ({weightsPct.toFixed(1)}%)
+                      {t.legendWeights}: {analysis.weightsGb} GB ({weightsPct.toFixed(1)}%)
                     </span>
                     <span className="legend-item">
                       <span className="swatch" style={{ background: "#00d8ff" }} />
-                      KV Cache Pool ({params.kvPrecision}): {analysis.kvPoolGb} GB
+                      {t.legendKvPool} ({params.kvPrecision}): {analysis.kvPoolGb} GB
                     </span>
                     <span className="legend-item">
                       <span className="swatch" style={{ background: "#1e293b" }} />
-                      Total HBM Capacity: {analysis.totalVramGb} GB (TP={analysis.tensorParallel})
+                      {t.legendTotalHbm}: {analysis.totalVramGb} GB (TP={analysis.tensorParallel})
                     </span>
                   </div>
 
                   <div className={`note-box ${analysis.oom ? "warn" : ""}`}>
                     {analysis.oom
-                      ? `OOM ALERT: Requested weights (${analysis.weightsGb} GB) + KV pool (${analysis.kvPoolGb} GB) exceed 92% HBM safety envelope (${(analysis.totalVramGb * 0.92).toFixed(1)} GB). Increase TP, enable PagedAttention + FP8_E4M3 KV cache, or lower batch <= ${analysis.maxBatchFit}.`
-                      : `BOTTLENECK DIAGNOSIS: Prefill sits at ${analysis.prefillOi} FLOPs/Byte (${analysis.prefillRegime.replace(/_/g, " ")}, TTFT ${analysis.ttftMs} ms). Decode sits at ${analysis.decodeOi} FLOPs/Byte (${analysis.decodeRegime.replace(/_/g, " ")}, TPOT ${analysis.tpotMs} ms after ${analysis.speculativeSpeedup}x speculative decoding). Max safe batch on current cluster: ${analysis.maxBatchFit} concurrent sequences.`}
+                      ? `${t.oomAlertPrefix} (${(analysis.totalVramGb * 0.92).toFixed(1)} GB). ${t.oomAlertSuffix} ${analysis.maxBatchFit}.`
+                      : `${t.diagPrefix} ${analysis.prefillOi} FLOPs/B (${analysis.prefillRegime.replace(/_/g, " ")}, TTFT ${analysis.ttftMs} ms). ${t.diagDecodePrefix} ${analysis.decodeOi} FLOPs/B (${analysis.decodeRegime.replace(/_/g, " ")}, TPOT ${analysis.tpotMs} ms @ ${analysis.speculativeSpeedup}x). ${t.diagMaxSafeBatch}: ${analysis.maxBatchFit}.`}
                   </div>
                 </div>
               </>
             )}
 
             {activeTab === "speculative" && (
-              <>
-                <div className="two-col-equal">
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">KV-Cache Quantization Impact (FP16 vs FP8_E4M3)</h2>
-                      <span className="pill accent-cyan">2.0X KV DENSITY</span>
-                    </div>
-                    <div className="data-table-wrap">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>KV Dtype</th>
-                            <th>KV Pool</th>
-                            <th>Max Batch</th>
-                            <th>Decode TPOT</th>
-                            <th>$/1M Tok</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className={params.kvPrecision === "FP16" ? "selected-row" : ""}>
-                            <td>FP16 (2B)</td>
-                            <td>{kvCompare.fp16.kvPoolGb} GB</td>
-                            <td>{kvCompare.fp16.maxBatchFit}</td>
-                            <td>{kvCompare.fp16.tpotMs} ms</td>
-                            <td>${kvCompare.fp16.costPer1mTokensUsd.toFixed(4)}</td>
-                          </tr>
-                          <tr className={params.kvPrecision === "FP8_E4M3" ? "selected-row" : ""}>
-                            <td>FP8_E4M3 (1B)</td>
-                            <td>{kvCompare.fp8.kvPoolGb} GB</td>
-                            <td>{kvCompare.fp8.maxBatchFit}</td>
-                            <td>{kvCompare.fp8.tpotMs} ms</td>
-                            <td>${kvCompare.fp8.costPer1mTokensUsd.toFixed(4)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">Allocator Impact (PagedAttention vs Contiguous)</h2>
-                      <span className="pill accent-emerald">-58.4% WASTE</span>
-                    </div>
-                    <div className="data-table-wrap">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>Allocator</th>
-                            <th>Waste %</th>
-                            <th>KV Needed</th>
-                            <th>Max Batch</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className={params.pagedAttention ? "selected-row" : ""}>
-                            <td>PagedAttention + CoW</td>
-                            <td>{kvCompare.paged.kvWastePct}%</td>
-                            <td>{kvCompare.paged.kvPoolGb} GB</td>
-                            <td>{kvCompare.paged.maxBatchFit}</td>
-                            <td>{kvCompare.paged.oom ? "OOM" : "FIT"}</td>
-                          </tr>
-                          <tr className={!params.pagedAttention ? "selected-row" : ""}>
-                            <td>Contiguous Static</td>
-                            <td>{kvCompare.naive.kvWastePct}%</td>
-                            <td>{kvCompare.naive.kvPoolGb} GB</td>
-                            <td>{kvCompare.naive.maxBatchFit}</td>
-                            <td>{kvCompare.naive.oom ? "OOM" : "FIT"}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="panel">
-                  <div className="panel-header">
-                    <h2 className="panel-title">
-                      Speculative Decoding Sweep (alpha = {params.speculativeAlpha.toFixed(2)})
-                    </h2>
-                    <span className="pill accent-copper">E[accepted] = (1 - a^(K+1)) / (1 - a)</span>
-                  </div>
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Draft Tokens (K)</th>
-                          <th>Expected Accepted / Step</th>
-                          <th>Net Speedup</th>
-                          <th>Effective TPOT</th>
-                          <th>Cluster Throughput</th>
-                          <th>Cost / 1M Tokens</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {specSweep.map((row) => (
-                          <tr
-                            key={row.k}
-                            className={row.k === params.speculativeK ? "selected-row" : ""}
-                          >
-                            <td>K = {row.k}</td>
-                            <td>{row.expectedTokens.toFixed(2)} tok</td>
-                            <td>{row.speedup.toFixed(2)}x</td>
-                            <td>{row.tpotMs.toFixed(2)} ms</td>
-                            <td>{row.throughputTokS.toLocaleString()} tok/s</td>
-                            <td>${row.costPer1m.toFixed(4)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </>
+              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
+                <SpeculativeLabTab params={params} t={t} />
+              </Suspense>
             )}
 
             {activeTab === "finops" && (
-              <>
-                <div className="panel">
-                  <div className="panel-header">
-                    <h2 className="panel-title">
-                      Multi-GPU Fleet FinOps Benchmark ({MODEL_CATALOG[params.modelId].name})
-                    </h2>
-                    <span className="pill accent-cyan">AUTO-SIZED MIN-OOM TP</span>
-                  </div>
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>GPU SKU</th>
-                          <th>TP</th>
-                          <th>HBM Used</th>
-                          <th>TTFT</th>
-                          <th>TPOT</th>
-                          <th>Throughput</th>
-                          <th>$/hr</th>
-                          <th>$/1M Tok</th>
-                          <th>Fit</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {fleetRows.map((row) => (
-                          <tr
-                            key={row.gpuId}
-                            className={
-                              row.gpuId === params.gpuId
-                                ? "selected-row"
-                                : row.analysis.oom
-                                  ? "oom-row"
-                                  : ""
-                            }
-                          >
-                            <td>{row.gpuName}</td>
-                            <td>{row.recommendedTp}x</td>
-                            <td>{row.analysis.vramUtilizationPct}%</td>
-                            <td>{row.analysis.ttftMs} ms</td>
-                            <td>{row.analysis.tpotMs} ms</td>
-                            <td>{row.analysis.throughputTokS.toLocaleString()} tok/s</td>
-                            <td>${row.analysis.clusterHourlyUsd.toFixed(2)}</td>
-                            <td>${row.analysis.costPer1mTokensUsd.toFixed(4)}</td>
-                            <td>{row.analysis.oom ? "OOM" : "FIT"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
+                <FinOpsDeployTab params={params} analysis={analysis} t={t} />
+              </Suspense>
+            )}
 
-                <div className="two-col-equal">
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">Production vLLM Launch Command</h2>
-                      <button
-                        type="button"
-                        className="action-btn"
-                        onClick={() => copyText(analysis.vllmCommand, "vllm")}
-                      >
-                        {copiedTarget === "vllm" ? "COPIED CLI" : "COPY VLLM CLI"}
-                      </button>
-                    </div>
-                    <pre className="code-block">{analysis.vllmCommand}</pre>
-                  </div>
+            {activeTab === "disaggregated" && (
+              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
+                <DisaggregatedDistServeTab
+                  disaggParams={disaggParams}
+                  analysis={disaggAnalysis}
+                  onChangeTotalGpus={handleChangeTotalGpus}
+                  onChangePrefillGpus={setPrefillGpus}
+                  onChangeInterconnect={setInterconnect}
+                  t={t}
+                />
+              </Suspense>
+            )}
 
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">Kubernetes GPU Deployment Manifest</h2>
-                      <button
-                        type="button"
-                        className="action-btn secondary"
-                        onClick={() => copyText(analysis.k8sYaml, "k8s")}
-                      >
-                        {copiedTarget === "k8s" ? "COPIED YAML" : "COPY K8S YAML"}
-                      </button>
-                    </div>
-                    <pre className="code-block">{analysis.k8sYaml}</pre>
-                  </div>
-                </div>
-              </>
+            {activeTab === "queue" && (
+              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
+                <QueueSlaNvfp4Tab
+                  rooflineParams={params}
+                  rooflineAnalysis={analysis}
+                  disaggParams={disaggParams}
+                  disaggAnalysis={disaggAnalysis}
+                  queueParams={queueParams}
+                  queueAnalysis={queueAnalysis}
+                  onChangeArrivalRps={setArrivalRps}
+                  onChangeTtftSla={setTtftSlaMs}
+                  onChangeTpotSla={setTpotSlaMs}
+                  onChangeServiceCv={setServiceCv}
+                  onSelectPrecision={(prec) => setParams((p) => ({ ...p, weightPrecision: prec }))}
+                  t={t}
+                />
+              </Suspense>
             )}
           </div>
         </section>
       </main>
 
       <footer className="footer-strip">
+        <span>{t.footerLeft}</span>
         <span>
-          TENSOR ROOFLINE STUDIO // DETERMINISTIC LLM SERVING PHYSICS ENGINE BY TRUONG VAN TINH
-        </span>
-        <span>
-          BACKEND: PYTHON 3.12 FASTAPI + PYTEST // FRONTEND: REACT 18 + THREE.JS + VITEST //{" "}
+          {t.footerRightPrefix}
           <a href="https://github.com/tvt987/tensor-roofline-studio" target="_blank" rel="noreferrer">
-            SOURCE &amp; ADR-001
+            {t.footerSourceLink}
           </a>
         </span>
       </footer>
