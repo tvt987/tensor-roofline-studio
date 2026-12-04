@@ -490,7 +490,7 @@ export const DisaggregatedDistServeTab: React.FC<DisaggregatedDistServeTabProps>
                     {isSelected && (
                       <text
                         x={nearRight ? cx - 9 : cx + 9}
-                        y={Math.min(spPadT + spPlotH - 10, cy + 4)}
+                        y={Math.max(colocLineY + 16, cy - 12)}
                         fill="#00d8ff"
                         fontSize="10"
                         fontFamily="JetBrains Mono, monospace"

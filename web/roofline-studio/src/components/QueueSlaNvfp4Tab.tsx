@@ -434,15 +434,15 @@ export const QueueSlaNvfp4Tab: React.FC<QueueSlaNvfp4TabProps> = ({
                   strokeDasharray="5 4"
                 />
                 <text
-                  x={muX > padL + plotW - 95 ? muX - 6 : muX + 6}
-                  y={padT + 14}
+                  x={Math.min(padL + plotW, muX)}
+                  y={padT - 9}
                   fill="#fb7185"
                   fontSize="10"
                   fontFamily="JetBrains Mono, monospace"
                   fontWeight="700"
-                  textAnchor={muX > padL + plotW - 95 ? "end" : "start"}
+                  textAnchor="end"
                 >
-                  CLIFF mu={queueAnalysis.serviceRateMu}
+                  CLIFF mu={queueAnalysis.serviceRateMu} rps (rho=1.0)
                 </text>
               </>
             )}
@@ -481,7 +481,7 @@ export const QueueSlaNvfp4Tab: React.FC<QueueSlaNvfp4TabProps> = ({
             />
             <text
               x={opNearRight ? opX - 10 : opX + 10}
-              y={Math.max(padT + 26, Math.min(padT + plotH - 12, opY + 4))}
+              y={opY > padT + 42 ? opY - 12 : opY + 18}
               fill={queueAnalysis.slaPass ? "#34d399" : "#fb7185"}
               fontSize="10.5"
               fontFamily="JetBrains Mono, monospace"
