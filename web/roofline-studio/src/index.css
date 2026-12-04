@@ -274,6 +274,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-header {
@@ -748,13 +750,13 @@ input[type="range"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .visual-stack {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .dist-controls-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .sub-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -775,7 +777,10 @@ input[type="range"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .two-col-equal {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel {
+    padding: 14px;
   }
   .tab-btn {
     width: 100%;

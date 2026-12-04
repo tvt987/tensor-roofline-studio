@@ -261,4 +261,10 @@ describe("1:1 Python-TypeScript Physics Parity & Security/i18n Guards", () => {
     expect(viteCfg).toContain('return "three"');
     expect(viteCfg).toContain('return "react"');
   });
+
+  it("Responsive Grid Guard: index.css enforces min-width: 0 on panels and minmax(0, 1fr) on responsive grids", () => {
+    const css = fs.readFileSync(path.join(SRC_ROOT, "index.css"), "utf-8");
+    expect(css).toContain("min-width: 0;");
+    expect(css).not.toMatch(/grid-template-columns:\s*1fr\s*;/);
+  });
 });

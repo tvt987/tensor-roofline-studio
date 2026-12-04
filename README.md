@@ -30,7 +30,7 @@ Tensor Roofline Studio v3.0 models production LLM serving physics across 6 NVIDI
 ```text
 tensor-roofline-studio/
 ├── services/roofline-engine-python/   # Python 3.12 FastAPI v3.0 physics engine + Dockerfile + 70 pytest tests
-├── web/roofline-studio/               # React 19 + TS + Three.js + 5 Tabs + EN/VI + 60 Vitest tests
+├── web/roofline-studio/               # React 19 + TS + Three.js + 5 Tabs + EN/VI + 61 Vitest tests
 ├── openapi/openapi.yaml               # OpenAPI 3.1.0 specification (version 3.0.0)
 ├── docker-compose.yml                 # Containerized FastAPI engine orchestration
 ├── docs/
@@ -47,7 +47,7 @@ tensor-roofline-studio/
 cd services/roofline-engine-python
 PYTHONPATH=. pytest -v
 
-# Browser physics twin + Three.js studio (60 Vitest tests + production build)
+# Browser physics twin + Three.js studio (61 Vitest tests + production build)
 cd web/roofline-studio
 npm ci && npm test && npm run build
 ```
