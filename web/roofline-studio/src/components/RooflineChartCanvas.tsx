@@ -53,6 +53,11 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
   const oiTicks = [1, 10, 100, 1000];
   const tfTicks = [10, 100, 1000, 4000].filter((v) => v <= maxTf);
 
+  const formatOi = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${v}`);
+  const ridgeNearRight = ridgeX > padL + plotW - 140;
+  const prefillNearRight = prefillX > padL + plotW - 140;
+  const decodeNearRight = decodeX > padL + plotW - 140;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="canvas-frame" style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -159,42 +164,45 @@ export const RooflineChartCanvas: React.FC<RooflineChartCanvasProps> = ({ analys
           />
           <circle cx={ridgeX} cy={ceilingY} r="4.5" fill="#f59e0b" />
           <text
-            x={Math.min(padL + plotW - 110, ridgeX + 8)}
-            y={Math.max(padT + 14, ceilingY - 8)}
+            x={ridgeNearRight ? ridgeX - 8 : ridgeX + 8}
+            y={Math.max(padT + 14, ceilingY - 10)}
             fill="#fbbf24"
             fontSize="10"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="700"
+            textAnchor={ridgeNearRight ? "end" : "start"}
           >
-            RIDGE {analysis.ridgePointFlopsPerByte} FLOPs/B
+            RIDGE {formatOi(analysis.ridgePointFlopsPerByte)} F/B
           </text>
 
           {/* Decode operating point (Memory-BW bound typically) */}
           <circle cx={decodeX} cy={decodeY} r="10" fill="rgba(0, 216, 255, 0.22)" />
           <circle cx={decodeX} cy={decodeY} r="5" fill="#00d8ff" stroke="#06070a" strokeWidth="1.5" />
           <text
-            x={Math.min(padL + plotW - 120, Math.max(padL + 8, decodeX + 10))}
+            x={decodeNearRight ? decodeX - 10 : decodeX + 10}
             y={Math.min(padT + plotH - 12, decodeY + 4)}
             fill="#00d8ff"
             fontSize="10.5"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="700"
+            textAnchor={decodeNearRight ? "end" : "start"}
           >
-            DECODE ({analysis.decodeOi} F/B)
+            DECODE ({formatOi(analysis.decodeOi)} F/B)
           </text>
 
           {/* Prefill operating point (Compute bound typically) */}
           <circle cx={prefillX} cy={prefillY} r="10" fill="rgba(16, 185, 129, 0.24)" />
           <circle cx={prefillX} cy={prefillY} r="5" fill="#10b981" stroke="#06070a" strokeWidth="1.5" />
           <text
-            x={Math.max(padL + 8, prefillX - 132)}
-            y={Math.min(padT + plotH - 22, prefillY + 18)}
+            x={prefillNearRight ? prefillX - 10 : prefillX + 10}
+            y={Math.min(padT + plotH - 22, prefillY + 20)}
             fill="#34d399"
             fontSize="10.5"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="700"
+            textAnchor={prefillNearRight ? "end" : "start"}
           >
-            PREFILL ({analysis.prefillOi} F/B)
+            PREFILL ({formatOi(analysis.prefillOi)} F/B)
           </text>
 
           {/* Axis labels */}
