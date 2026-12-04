@@ -1,0 +1,74 @@
+name: CI & Deploy Tensor Roofline Studio
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-tensor-roofline-studio"
+  cancel-in-progress: true
+
+jobs:
+  python-roofline-engine:
+    name: Python 3.12 FastAPI Roofline Physics (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/roofline-engine-python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install --no-cache-dir -r requirements.txt
+      - name: Run deterministic GPU roofline & PagedAttention tests
+        env:
+          PYTHONPATH: .
+        run: pytest -v
+
+  web-roofline-studio:
+    name: Tensor Roofline Studio (Vitest + Three.js Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web/roofline-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/roofline-studio/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run Vitest physics twin suite
+        run: npm test
+      - name: Build production bundle
+        run: npm run build
+      - name: Add SPA 404 fallback
+        run: cp dist/index.html dist/404.html
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/roofline-studio/dist
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: [python-roofline-engine, web-roofline-studio]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
