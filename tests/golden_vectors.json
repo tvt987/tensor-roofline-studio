@@ -1,0 +1,1868 @@
+{
+  "schemaVersion": 1,
+  "generator": "tests/generate_golden_vectors.py",
+  "source": "services/roofline-engine-python/app/tensor_core_physics.py",
+  "tolerance": {
+    "relative": 1e-09,
+    "absolute": 1e-12
+  },
+  "gpuSpecs": {
+    "H100_SXM": {
+      "peakTflopsFp16": 989,
+      "peakTflopsFp8": 1979,
+      "peakTflopsFp4": null,
+      "hbmBwTbs": 3.35,
+      "hbmGb": 80,
+      "sramKibPerSm": 228,
+      "sms": 132
+    },
+    "B200": {
+      "peakTflopsFp16": 2250,
+      "peakTflopsFp8": 4500,
+      "peakTflopsFp4": 9000,
+      "hbmBwTbs": 8.0,
+      "hbmGb": 192,
+      "sramKibPerSm": 228,
+      "sms": 148
+    }
+  },
+  "vectors": [
+    {
+      "id": "ridge_h100_fp16",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 295.2238805970149
+    },
+    {
+      "id": "ridge_h100_fp8",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 590.7462686567164
+    },
+    {
+      "id": "ridge_b200_fp16",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 281.25
+    },
+    {
+      "id": "ridge_b200_fp8",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 562.5
+    },
+    {
+      "id": "ridge_b200_fp4",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 1125.0
+    },
+    {
+      "id": "attainable_h100_fp16_ai1",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 3.35
+    },
+    {
+      "id": "attainable_h100_fp16_ai2",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 2,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 6.7
+    },
+    {
+      "id": "attainable_h100_fp16_ai64",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 64,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 214.4
+    },
+    {
+      "id": "attainable_h100_fp16_ai295.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 295.5,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 989.0
+    },
+    {
+      "id": "attainable_h100_fp16_ai562.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 562.5,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 989.0
+    },
+    {
+      "id": "attainable_h100_fp16_ai1000",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1000,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 989.0
+    },
+    {
+      "id": "attainable_h100_fp16_ai4096",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 4096,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": 989.0
+    },
+    {
+      "id": "attainable_h100_fp8_ai1",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 3.35
+    },
+    {
+      "id": "attainable_h100_fp8_ai2",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 2,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 6.7
+    },
+    {
+      "id": "attainable_h100_fp8_ai64",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 64,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 214.4
+    },
+    {
+      "id": "attainable_h100_fp8_ai295.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 295.5,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 989.9250000000001
+    },
+    {
+      "id": "attainable_h100_fp8_ai562.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 562.5,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 1884.375
+    },
+    {
+      "id": "attainable_h100_fp8_ai1000",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1000,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 1979.0
+    },
+    {
+      "id": "attainable_h100_fp8_ai4096",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 4096,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": 1979.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai1",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 8.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai2",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 2,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 16.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai64",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 64,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 512.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai295.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 295.5,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2250.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai562.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 562.5,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2250.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai1000",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1000,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2250.0
+    },
+    {
+      "id": "attainable_b200_fp16_ai4096",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 4096,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2250.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai1",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 8.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai2",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 2,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 16.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai64",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 64,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 512.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai295.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 295.5,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2364.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai562.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 562.5,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 4500.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai1000",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1000,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 4500.0
+    },
+    {
+      "id": "attainable_b200_fp8_ai4096",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 4096,
+        "peakTflops": 4500,
+        "peakBwTbs": 8.0
+      },
+      "expected": 4500.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai1",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 8.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai2",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 2,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 16.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai64",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 64,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 512.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai295.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 295.5,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 2364.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai562.5",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 562.5,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 4500.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai1000",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 1000,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 8000.0
+    },
+    {
+      "id": "attainable_b200_fp4_ai4096",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": 4096,
+        "peakTflops": 9000,
+        "peakBwTbs": 8.0
+      },
+      "expected": 9000.0
+    },
+    {
+      "id": "regime_h100_fp16_ai0",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 0,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp16_ai2",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 2,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp16_ai128",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 128,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp16_ai1024",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 1024,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expected": "COMPUTE_BOUND"
+    },
+    {
+      "id": "regime_h100_fp8_ai0",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 0,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp8_ai2",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 2,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp8_ai128",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 128,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_h100_fp8_ai1024",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 1024,
+        "peakTflops": 1979,
+        "peakBwTbs": 3.35
+      },
+      "expected": "COMPUTE_BOUND"
+    },
+    {
+      "id": "regime_b200_fp16_ai0",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 0,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_b200_fp16_ai2",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 2,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_b200_fp16_ai128",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 128,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": "MEMORY_BOUND"
+    },
+    {
+      "id": "regime_b200_fp16_ai1024",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 1024,
+        "peakTflops": 2250,
+        "peakBwTbs": 8.0
+      },
+      "expected": "COMPUTE_BOUND"
+    },
+    {
+      "id": "regime_exact_ridge_is_compute_bound",
+      "fn": "rooflineRegime",
+      "args": {
+        "ai": 250,
+        "peakTflops": 1000,
+        "peakBwTbs": 4
+      },
+      "note": "ai == ridge resolves to COMPUTE_BOUND",
+      "expected": "COMPUTE_BOUND"
+    },
+    {
+      "id": "prefill_b1_t512_bpp2",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 1,
+        "promptTokens": 512,
+        "bytesPerParam": 2
+      },
+      "expected": 512.0
+    },
+    {
+      "id": "prefill_b1_t2048_bpp2",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 1,
+        "promptTokens": 2048,
+        "bytesPerParam": 2
+      },
+      "expected": 2048.0
+    },
+    {
+      "id": "prefill_b8_t1024_bpp2",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 8,
+        "promptTokens": 1024,
+        "bytesPerParam": 2
+      },
+      "expected": 8192.0
+    },
+    {
+      "id": "prefill_b4_t4096_bpp1",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 4,
+        "promptTokens": 4096,
+        "bytesPerParam": 1
+      },
+      "expected": 32768.0
+    },
+    {
+      "id": "prefill_b1_t128_bpp0.5",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 1,
+        "promptTokens": 128,
+        "bytesPerParam": 0.5
+      },
+      "expected": 512.0
+    },
+    {
+      "id": "decode_b1_bpp2",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 1,
+        "bytesPerParam": 2
+      },
+      "expected": 1.0
+    },
+    {
+      "id": "decode_b1_bpp1",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 1,
+        "bytesPerParam": 1
+      },
+      "expected": 2.0
+    },
+    {
+      "id": "decode_b1_bpp0.5",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 1,
+        "bytesPerParam": 0.5
+      },
+      "expected": 4.0
+    },
+    {
+      "id": "decode_b32_bpp2",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 32,
+        "bytesPerParam": 2
+      },
+      "expected": 32.0
+    },
+    {
+      "id": "decode_b64_bpp1",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 64,
+        "bytesPerParam": 1
+      },
+      "expected": 128.0
+    },
+    {
+      "id": "decode_b256_bpp2",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 256,
+        "bytesPerParam": 2
+      },
+      "expected": 256.0
+    },
+    {
+      "id": "decode_b512_bpp0.5",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 512,
+        "bytesPerParam": 0.5
+      },
+      "expected": 2048.0
+    },
+    {
+      "id": "kv_llama3_70b_s4096_b1_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 80,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 4096,
+        "batch": 1,
+        "bytesPerElem": 2
+      },
+      "expected": 1342177280.0
+    },
+    {
+      "id": "kv_llama3_70b_s8192_b8_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 80,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 8192,
+        "batch": 8,
+        "bytesPerElem": 2
+      },
+      "expected": 21474836480.0
+    },
+    {
+      "id": "kv_llama3_70b_s131072_b1_e1",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 80,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 131072,
+        "batch": 1,
+        "bytesPerElem": 1
+      },
+      "expected": 21474836480.0
+    },
+    {
+      "id": "kv_llama3_70b_s32768_b4_e0.5",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 80,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 32768,
+        "batch": 4,
+        "bytesPerElem": 0.5
+      },
+      "expected": 10737418240.0
+    },
+    {
+      "id": "kv_llama3_8b_s4096_b1_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 4096,
+        "batch": 1,
+        "bytesPerElem": 2
+      },
+      "expected": 536870912.0
+    },
+    {
+      "id": "kv_llama3_8b_s8192_b8_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 8192,
+        "batch": 8,
+        "bytesPerElem": 2
+      },
+      "expected": 8589934592.0
+    },
+    {
+      "id": "kv_llama3_8b_s131072_b1_e1",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 131072,
+        "batch": 1,
+        "bytesPerElem": 1
+      },
+      "expected": 8589934592.0
+    },
+    {
+      "id": "kv_llama3_8b_s32768_b4_e0.5",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 32768,
+        "batch": 4,
+        "bytesPerElem": 0.5
+      },
+      "expected": 4294967296.0
+    },
+    {
+      "id": "kv_deepseek_r1_distill_llama_8b_s4096_b1_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 4096,
+        "batch": 1,
+        "bytesPerElem": 2
+      },
+      "expected": 536870912.0
+    },
+    {
+      "id": "kv_deepseek_r1_distill_llama_8b_s8192_b8_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 8192,
+        "batch": 8,
+        "bytesPerElem": 2
+      },
+      "expected": 8589934592.0
+    },
+    {
+      "id": "kv_deepseek_r1_distill_llama_8b_s131072_b1_e1",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 131072,
+        "batch": 1,
+        "bytesPerElem": 1
+      },
+      "expected": 8589934592.0
+    },
+    {
+      "id": "kv_deepseek_r1_distill_llama_8b_s32768_b4_e0.5",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": 32768,
+        "batch": 4,
+        "bytesPerElem": 0.5
+      },
+      "expected": 4294967296.0
+    },
+    {
+      "id": "kv_llama2_7b_mha_s4096_b1_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 32,
+        "dHead": 128,
+        "seqLen": 4096,
+        "batch": 1,
+        "bytesPerElem": 2
+      },
+      "expected": 2147483648.0
+    },
+    {
+      "id": "kv_llama2_7b_mha_s8192_b8_e2",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 32,
+        "dHead": 128,
+        "seqLen": 8192,
+        "batch": 8,
+        "bytesPerElem": 2
+      },
+      "expected": 34359738368.0
+    },
+    {
+      "id": "kv_llama2_7b_mha_s131072_b1_e1",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 32,
+        "dHead": 128,
+        "seqLen": 131072,
+        "batch": 1,
+        "bytesPerElem": 1
+      },
+      "expected": 34359738368.0
+    },
+    {
+      "id": "kv_llama2_7b_mha_s32768_b4_e0.5",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 32,
+        "nKvHeads": 32,
+        "dHead": 128,
+        "seqLen": 32768,
+        "batch": 4,
+        "bytesPerElem": 0.5
+      },
+      "expected": 17179869184.0
+    },
+    {
+      "id": "flash_h100_n512_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 512,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 2359296.0,
+        "flashBytes": 393216.0,
+        "savingsRatio": 6.0
+      }
+    },
+    {
+      "id": "flash_h100_n512_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 512,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 2621440.0,
+        "flashBytes": 1048576.0,
+        "savingsRatio": 2.5
+      }
+    },
+    {
+      "id": "flash_h100_n1024_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 1024,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 8912896.0,
+        "flashBytes": 1048576.0,
+        "savingsRatio": 8.5
+      }
+    },
+    {
+      "id": "flash_h100_n1024_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 1024,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 9437184.0,
+        "flashBytes": 3145728.0,
+        "savingsRatio": 3.0
+      }
+    },
+    {
+      "id": "flash_h100_n2048_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 2048,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 34603008.0,
+        "flashBytes": 3145728.0,
+        "savingsRatio": 11.0
+      }
+    },
+    {
+      "id": "flash_h100_n2048_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 2048,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 35651584.0,
+        "flashBytes": 10485760.0,
+        "savingsRatio": 3.4
+      }
+    },
+    {
+      "id": "flash_h100_n4096_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 4096,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 136314880.0,
+        "flashBytes": 10485760.0,
+        "savingsRatio": 13.0
+      }
+    },
+    {
+      "id": "flash_h100_n4096_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 4096,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 138412032.0,
+        "flashBytes": 39845888.0,
+        "savingsRatio": 3.473684210526316
+      }
+    },
+    {
+      "id": "flash_h100_n8192_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 8192,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 541065216.0,
+        "flashBytes": 39845888.0,
+        "savingsRatio": 13.578947368421053
+      }
+    },
+    {
+      "id": "flash_h100_n8192_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 8192,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 545259520.0,
+        "flashBytes": 155189248.0,
+        "savingsRatio": 3.5135135135135136
+      }
+    },
+    {
+      "id": "flash_h100_n16384_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 16384,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 2155872256.0,
+        "flashBytes": 155189248.0,
+        "savingsRatio": 13.891891891891891
+      }
+    },
+    {
+      "id": "flash_h100_n16384_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 16384,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 2164260864.0,
+        "flashBytes": 612368384.0,
+        "savingsRatio": 3.5342465753424657
+      }
+    },
+    {
+      "id": "flash_h100_n131072_d64_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 131072,
+        "dHead": 64,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 137506062336.0,
+        "flashBytes": 9697230848.0,
+        "savingsRatio": 14.179930795847751
+      }
+    },
+    {
+      "id": "flash_h100_n131072_d128_fp16",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 131072,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 2
+      },
+      "expected": {
+        "naiveBytes": 137573171200.0,
+        "flashBytes": 38654705664.0,
+        "savingsRatio": 3.5590277777777777
+      }
+    },
+    {
+      "id": "flash_h100_n4096_d128_fp8",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 4096,
+        "dHead": 128,
+        "sramBytes": 233472,
+        "bytesPerElem": 1
+      },
+      "expected": {
+        "naiveBytes": 69206016.0,
+        "flashBytes": 10485760.0,
+        "savingsRatio": 6.6
+      }
+    },
+    {
+      "id": "flash_tiny_sram_br_clamped_to_1",
+      "fn": "flashAttentionIo",
+      "args": {
+        "seqLen": 256,
+        "dHead": 128,
+        "sramBytes": 1024,
+        "bytesPerElem": 2
+      },
+      "note": "Mel/(4d) < 1 so Br = 1",
+      "expected": {
+        "naiveBytes": 786432.0,
+        "flashBytes": 33685504.0,
+        "savingsRatio": 0.023346303501945526
+      }
+    },
+    {
+      "id": "zero_paper_psi7p5b_n64_stage0",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 7.5,
+        "nGpus": 64,
+        "stage": 0,
+        "optimizerK": 12
+      },
+      "note": "ZeRO paper Figure 1: 120 / 31.4 / 16.6 / 1.875 GB",
+      "expected": 120000000000.0
+    },
+    {
+      "id": "zero_paper_psi7p5b_n64_stage1",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 7.5,
+        "nGpus": 64,
+        "stage": 1,
+        "optimizerK": 12
+      },
+      "note": "ZeRO paper Figure 1: 120 / 31.4 / 16.6 / 1.875 GB",
+      "expected": 31406250000.0
+    },
+    {
+      "id": "zero_paper_psi7p5b_n64_stage2",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 7.5,
+        "nGpus": 64,
+        "stage": 2,
+        "optimizerK": 12
+      },
+      "note": "ZeRO paper Figure 1: 120 / 31.4 / 16.6 / 1.875 GB",
+      "expected": 16640625000.0
+    },
+    {
+      "id": "zero_paper_psi7p5b_n64_stage3",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 7.5,
+        "nGpus": 64,
+        "stage": 3,
+        "optimizerK": 12
+      },
+      "note": "ZeRO paper Figure 1: 120 / 31.4 / 16.6 / 1.875 GB",
+      "expected": 1875000000.0
+    },
+    {
+      "id": "zero_psi70b_n8_stage0",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 70,
+        "nGpus": 8,
+        "stage": 0
+      },
+      "expected": 1120000000000.0
+    },
+    {
+      "id": "zero_psi70b_n8_stage1",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 70,
+        "nGpus": 8,
+        "stage": 1
+      },
+      "expected": 385000000000.0
+    },
+    {
+      "id": "zero_psi70b_n8_stage2",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 70,
+        "nGpus": 8,
+        "stage": 2
+      },
+      "expected": 262500000000.0
+    },
+    {
+      "id": "zero_psi70b_n8_stage3",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 70,
+        "nGpus": 8,
+        "stage": 3
+      },
+      "expected": 140000000000.0
+    },
+    {
+      "id": "zero_psi175b_n1024_stage0",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 175,
+        "nGpus": 1024,
+        "stage": 0
+      },
+      "expected": 2800000000000.0
+    },
+    {
+      "id": "zero_psi175b_n1024_stage1",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 175,
+        "nGpus": 1024,
+        "stage": 1
+      },
+      "expected": 702050781250.0
+    },
+    {
+      "id": "zero_psi175b_n1024_stage2",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 175,
+        "nGpus": 1024,
+        "stage": 2
+      },
+      "expected": 352392578125.0
+    },
+    {
+      "id": "zero_psi175b_n1024_stage3",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 175,
+        "nGpus": 1024,
+        "stage": 3
+      },
+      "expected": 2734375000.0
+    },
+    {
+      "id": "zero_psi1.5b_n4_stage0",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 1.5,
+        "nGpus": 4,
+        "stage": 0
+      },
+      "expected": 24000000000.0
+    },
+    {
+      "id": "zero_psi1.5b_n4_stage1",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 1.5,
+        "nGpus": 4,
+        "stage": 1
+      },
+      "expected": 10500000000.0
+    },
+    {
+      "id": "zero_psi1.5b_n4_stage2",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 1.5,
+        "nGpus": 4,
+        "stage": 2
+      },
+      "expected": 8250000000.0
+    },
+    {
+      "id": "zero_psi1.5b_n4_stage3",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 1.5,
+        "nGpus": 4,
+        "stage": 3
+      },
+      "expected": 6000000000.0
+    },
+    {
+      "id": "tppp_70b_bpp2_tp8_pp1",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 70,
+        "bytesPerParam": 2,
+        "tp": 8,
+        "pp": 1
+      },
+      "expected": 17500000000.0
+    },
+    {
+      "id": "tppp_70b_bpp1_tp4_pp1",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 70,
+        "bytesPerParam": 1,
+        "tp": 4,
+        "pp": 1
+      },
+      "expected": 17500000000.0
+    },
+    {
+      "id": "tppp_405b_bpp2_tp8_pp2",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 405,
+        "bytesPerParam": 2,
+        "tp": 8,
+        "pp": 2
+      },
+      "expected": 50625000000.0
+    },
+    {
+      "id": "tppp_671b_bpp1_tp8_pp2",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 671,
+        "bytesPerParam": 1,
+        "tp": 8,
+        "pp": 2
+      },
+      "expected": 41937500000.0
+    },
+    {
+      "id": "tppp_8b_bpp2_tp1_pp1",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 8,
+        "bytesPerParam": 2,
+        "tp": 1,
+        "pp": 1
+      },
+      "expected": 16000000000.0
+    },
+    {
+      "id": "tppp_175b_bpp2_tp8_pp8",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 175,
+        "bytesPerParam": 2,
+        "tp": 8,
+        "pp": 8
+      },
+      "expected": 5468750000.0
+    },
+    {
+      "id": "moe_deepseek_r1_fp8",
+      "fn": "moeFootprint",
+      "args": {
+        "totalParamsB": 671,
+        "activeParamsB": 37,
+        "bytesPerParam": 1
+      },
+      "expected": {
+        "hbmWeightBytes": 671000000000.0,
+        "flopsPerToken": 74000000000.0,
+        "activeRatio": 0.05514157973174367
+      }
+    },
+    {
+      "id": "moe_deepseek_r1_fp4",
+      "fn": "moeFootprint",
+      "args": {
+        "totalParamsB": 671,
+        "activeParamsB": 37,
+        "bytesPerParam": 0.5
+      },
+      "expected": {
+        "hbmWeightBytes": 335500000000.0,
+        "flopsPerToken": 74000000000.0,
+        "activeRatio": 0.05514157973174367
+      }
+    },
+    {
+      "id": "moe_mixtral_8x7b_fp16",
+      "fn": "moeFootprint",
+      "args": {
+        "totalParamsB": 46.7,
+        "activeParamsB": 12.9,
+        "bytesPerParam": 2
+      },
+      "expected": {
+        "hbmWeightBytes": 93400000000.0,
+        "flopsPerToken": 25800000000.0,
+        "activeRatio": 0.2762312633832976
+      }
+    },
+    {
+      "id": "moe_dense_70b_fp16",
+      "fn": "moeFootprint",
+      "args": {
+        "totalParamsB": 70,
+        "activeParamsB": 70,
+        "bytesPerParam": 2
+      },
+      "expected": {
+        "hbmWeightBytes": 140000000000.0,
+        "flopsPerToken": 140000000000.0,
+        "activeRatio": 1.0
+      }
+    },
+    {
+      "id": "paged_canonical_zero_waste_vs_contiguous_62pct",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          512,
+          1024,
+          768,
+          816
+        ],
+        "blockSize": 16,
+        "reservedMaxLen": 2048
+      },
+      "note": "block-aligned lengths: paged 0%, contiguous ~61.9%",
+      "expected": {
+        "pagedWastePct": 0.0,
+        "contiguousWastePct": 61.9140625
+      }
+    },
+    {
+      "id": "paged_ragged_lengths",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          1,
+          17,
+          100,
+          333,
+          2047
+        ],
+        "blockSize": 16,
+        "reservedMaxLen": 2048
+      },
+      "expected": {
+        "pagedWastePct": 1.8081761006289307,
+        "contiguousWastePct": 75.60546875
+      }
+    },
+    {
+      "id": "paged_block32",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          10,
+          50,
+          90
+        ],
+        "blockSize": 32,
+        "reservedMaxLen": 4096
+      },
+      "expected": {
+        "pagedWastePct": 21.875,
+        "contiguousWastePct": 98.779296875
+      }
+    },
+    {
+      "id": "paged_default_block_size",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          15,
+          31,
+          47
+        ],
+        "reservedMaxLen": 64
+      },
+      "note": "blockSize omitted -> 16",
+      "expected": {
+        "pagedWastePct": 3.125,
+        "contiguousWastePct": 51.5625
+      }
+    },
+    {
+      "id": "paged_full_reservation",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          2048,
+          2048
+        ],
+        "blockSize": 16,
+        "reservedMaxLen": 2048
+      },
+      "expected": {
+        "pagedWastePct": 0.0,
+        "contiguousWastePct": 0.0
+      }
+    },
+    {
+      "id": "spec_a0_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0,
+        "k": 1
+      },
+      "expected": 1.0
+    },
+    {
+      "id": "spec_a0_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0,
+        "k": 4
+      },
+      "expected": 1.0
+    },
+    {
+      "id": "spec_a0_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0,
+        "k": 8
+      },
+      "expected": 1.0
+    },
+    {
+      "id": "spec_a0.5_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.5,
+        "k": 1
+      },
+      "expected": 1.5
+    },
+    {
+      "id": "spec_a0.5_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.5,
+        "k": 4
+      },
+      "expected": 1.9375
+    },
+    {
+      "id": "spec_a0.5_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.5,
+        "k": 8
+      },
+      "expected": 1.99609375
+    },
+    {
+      "id": "spec_a0.6_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.6,
+        "k": 1
+      },
+      "expected": 1.5999999999999999
+    },
+    {
+      "id": "spec_a0.6_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.6,
+        "k": 4
+      },
+      "expected": 2.3056
+    },
+    {
+      "id": "spec_a0.6_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.6,
+        "k": 8
+      },
+      "expected": 2.4748057599999997
+    },
+    {
+      "id": "spec_a0.7_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.7,
+        "k": 1
+      },
+      "expected": 1.6999999999999997
+    },
+    {
+      "id": "spec_a0.7_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.7,
+        "k": 4
+      },
+      "expected": 2.7731
+    },
+    {
+      "id": "spec_a0.7_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.7,
+        "k": 8
+      },
+      "expected": 3.1988213099999996
+    },
+    {
+      "id": "spec_a0.8_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.8,
+        "k": 1
+      },
+      "expected": 1.7999999999999998
+    },
+    {
+      "id": "spec_a0.8_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.8,
+        "k": 4
+      },
+      "expected": 3.3616
+    },
+    {
+      "id": "spec_a0.8_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.8,
+        "k": 8
+      },
+      "expected": 4.32891136
+    },
+    {
+      "id": "spec_a0.9_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.9,
+        "k": 1
+      },
+      "expected": 1.9
+    },
+    {
+      "id": "spec_a0.9_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.9,
+        "k": 4
+      },
+      "expected": 4.0951
+    },
+    {
+      "id": "spec_a0.9_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 0.9,
+        "k": 8
+      },
+      "expected": 6.12579511
+    },
+    {
+      "id": "spec_a1_k1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 1,
+        "k": 1
+      },
+      "expected": 2.0
+    },
+    {
+      "id": "spec_a1_k4",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 1,
+        "k": 4
+      },
+      "expected": 5.0
+    },
+    {
+      "id": "spec_a1_k8",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 1,
+        "k": 8
+      },
+      "expected": 9.0
+    },
+    {
+      "id": "cost_h2.49_n1_tps2500",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 2.49,
+        "nGpus": 1,
+        "tokensPerSec": 2500
+      },
+      "expected": 0.27666666666666667
+    },
+    {
+      "id": "cost_h2.49_n8_tps12000",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 2.49,
+        "nGpus": 8,
+        "tokensPerSec": 12000
+      },
+      "expected": 0.4611111111111112
+    },
+    {
+      "id": "cost_h5.5_n8_tps30000",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 5.5,
+        "nGpus": 8,
+        "tokensPerSec": 30000
+      },
+      "expected": 0.40740740740740744
+    },
+    {
+      "id": "cost_h1.2_n1_tps450",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 1.2,
+        "nGpus": 1,
+        "tokensPerSec": 450
+      },
+      "expected": 0.7407407407407407
+    },
+    {
+      "id": "cost_h3.99_n4_tps0.5",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 3.99,
+        "nGpus": 4,
+        "tokensPerSec": 0.5
+      },
+      "expected": 8866.666666666666
+    },
+    {
+      "id": "err_ridge_negative_peak",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": -1,
+        "peakBwTbs": 3.35
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_ridge_zero_bw",
+      "fn": "ridgePoint",
+      "args": {
+        "peakTflops": 989,
+        "peakBwTbs": 0
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_attainable_negative_ai",
+      "fn": "attainableTflops",
+      "args": {
+        "ai": -5,
+        "peakTflops": 989,
+        "peakBwTbs": 3.35
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_decode_zero_batch",
+      "fn": "decodeIntensity",
+      "args": {
+        "batch": 0,
+        "bytesPerParam": 2
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_prefill_fractional_tokens",
+      "fn": "prefillIntensity",
+      "args": {
+        "batch": 1,
+        "promptTokens": 10.5,
+        "bytesPerParam": 2
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_kv_negative_seq",
+      "fn": "kvCacheBytes",
+      "args": {
+        "nLayers": 80,
+        "nKvHeads": 8,
+        "dHead": 128,
+        "seqLen": -1,
+        "batch": 1,
+        "bytesPerElem": 2
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_zero_bad_stage",
+      "fn": "zeroMemoryPerGpuBytes",
+      "args": {
+        "paramsB": 7.5,
+        "nGpus": 64,
+        "stage": 4
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_tppp_zero_tp",
+      "fn": "tpPpWeightBytesPerGpu",
+      "args": {
+        "paramsB": 70,
+        "bytesPerParam": 2,
+        "tp": 0,
+        "pp": 1
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_moe_active_gt_total",
+      "fn": "moeFootprint",
+      "args": {
+        "totalParamsB": 37,
+        "activeParamsB": 671,
+        "bytesPerParam": 1
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_paged_empty",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [],
+        "blockSize": 16,
+        "reservedMaxLen": 2048
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_paged_exceeds_reserved",
+      "fn": "pagedAttentionWaste",
+      "args": {
+        "seqLens": [
+          4096
+        ],
+        "blockSize": 16,
+        "reservedMaxLen": 2048
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_spec_alpha_gt_1",
+      "fn": "speculativeExpectedTokens",
+      "args": {
+        "alpha": 1.5,
+        "k": 4
+      },
+      "expectError": true
+    },
+    {
+      "id": "err_cost_zero_tps",
+      "fn": "costPerMillionTokensUsd",
+      "args": {
+        "gpuHourlyUsd": 2.49,
+        "nGpus": 1,
+        "tokensPerSec": 0
+      },
+      "expectError": true
+    }
+  ]
+}

@@ -1,24 +1,50 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
-  base: "/tensor-roofline-studio/",
   build: {
-    target: "esnext",
+    target: 'esnext',
     rollupOptions: {
       output: {
         manualChunks(id) {
-          const normalized = id.replace(/\\/g, "/");
-          if (normalized.includes("node_modules/three/")) {
-            return "three";
+          // Rule 5: Normalize Windows path separators so vendor chunks never collapse into index.js
+          const n = id.split('\\').join('/');
+
+          if (
+            n.includes('node_modules/react/') ||
+            n.includes('node_modules/react-dom/') ||
+            n.includes('node_modules/scheduler/')
+          ) {
+            return 'react-vendor';
+          }
+          if (n.includes('node_modules/three/')) {
+            return 'three-vendor';
           }
           if (
-            normalized.includes("node_modules/react/") ||
-            normalized.includes("node_modules/react-dom/") ||
-            normalized.includes("node_modules/scheduler/")
+            n.includes('preload-helper') ||
+            n.includes('/src/graphics/') ||
+            n.includes('/src/scene/') ||
+            n.includes('/src/components/RooflineObservatoryStage') ||
+            n.includes('/src/engines/rooflineEngine') ||
+            n.includes('/src/engines/tensorCorePhysics') ||
+            n.includes('/src/engines/observatoryModel') ||
+            n.includes('/src/i18n/')
           ) {
-            return "react";
+            return 'observatory-3d';
+          }
+          // Rule 5: Group ALL below-the-fold analytical modules into ONE deferred workbench-deep chunk
+          if (
+            n.includes('/src/components/DeepWorkbench') ||
+            n.includes('/src/components/RooflineChartCanvas') ||
+            n.includes('/src/components/SpeculativeLabTab') ||
+            n.includes('/src/components/FinOpsDeployTab') ||
+            n.includes('/src/components/DisaggregatedDistServeTab') ||
+            n.includes('/src/components/QueueSlaNvfp4Tab') ||
+            n.includes('/src/components/HbmBlockMatrix3D')
+          ) {
+            return 'workbench-deep';
           }
           return undefined;
         },

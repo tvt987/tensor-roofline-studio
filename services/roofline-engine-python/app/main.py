@@ -15,15 +15,17 @@ from app.physics import (
     compute_queue_sla_analysis,
     compute_roofline_analysis,
 )
+from app.tensor_core_router import router as tensor_core_router
 
 app = FastAPI(
     title="Tensor Roofline Studio API",
     version="3.0.0",
     description=(
-        "vLLM PagedAttention, Speculative Decoding, Disaggregated Prefill-Decode (DistServe / Splitwise), "
-        "Continuous Batching M/G/1 Queueing SLA & Blackwell NVFP4 GPU Roofline Physics Engine"
+        "vLLM PagedAttention, FlashAttention-3 SRAM Tiling, ZeRO-1/2/3 Memory, Speculative Decoding, "
+        "Disaggregated Prefill-Decode (DistServe / Splitwise), Continuous Batching M/G/1 Queueing SLA & Blackwell NVFP4 GPU Roofline Physics Engine"
     ),
 )
+app.include_router(tensor_core_router)
 
 
 class RooflineRequest(BaseModel):

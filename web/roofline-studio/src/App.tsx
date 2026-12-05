@@ -1,7 +1,7 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { SiliconSkeleton } from "./components/SiliconSkeleton";
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { RooflineObservatoryStage } from './components/RooflineObservatoryStage';
+import { SiliconSkeleton } from './components/SiliconSkeleton';
 import {
-  allocatePagedBlocks,
   computeDisaggregatedCluster,
   computeQueueSlaAnalysis,
   computeRooflineAnalysis,
@@ -14,58 +14,61 @@ import {
   type ModelId,
   type RooflineParams,
   type WeightPrecision,
-} from "./engines/rooflineEngine";
-import { TRANSLATIONS, type Locale } from "./i18n/translations";
+} from './engines/rooflineEngine';
+import {
+  computeObservatorySnapshot,
+  type AttentionMode,
+  type CameraPreset,
+  type LightingMode,
+  type ZeroStage,
+} from './engines/observatoryModel';
+import type { WorkbenchModule } from './components/DeepWorkbench';
+import { TRANSLATIONS, type Locale } from './i18n/translations';
 
-const HbmBlockMatrix3D = lazy(() => import("./components/HbmBlockMatrix3D"));
-const RooflineChartCanvas = lazy(() => import("./components/RooflineChartCanvas"));
-const SpeculativeLabTab = lazy(() => import("./components/SpeculativeLabTab"));
-const FinOpsDeployTab = lazy(() => import("./components/FinOpsDeployTab"));
-const DisaggregatedDistServeTab = lazy(() => import("./components/DisaggregatedDistServeTab"));
-const QueueSlaNvfp4Tab = lazy(() => import("./components/QueueSlaNvfp4Tab"));
+const DeepWorkbench = lazy(() => import('./components/DeepWorkbench'));
 
-type StudioTab = "roofline" | "speculative" | "finops" | "disaggregated" | "queue";
+const PRESET_SHORT_LABELS: Record<string, { en: string; vi: string }> = {
+  'h100-qwen32b': { en: 'H100 · Qwen-32B', vi: 'H100 · Qwen-32B' },
+  'b200-nvfp4-llama70b': { en: '2x B200 · Llama-70B', vi: '2x B200 · Llama-70B' },
+  'b200-deepseek671b': { en: '8x B200 · R1-671B', vi: '8x B200 · R1-671B' },
+  'h200-llama70b': { en: '2x H200 · 8k RAG', vi: '2x H200 · 8k RAG' },
+};
 
 export function App() {
-  const [locale, setLocale] = useState<Locale>("en");
-  const [params, setParams] = useState<RooflineParams>(WORKLOAD_PRESETS[0].params);
-  const [activeTab, setActiveTab] = useState<StudioTab>("roofline");
-  const [stagePaused, setStagePaused] = useState(false);
-  const [cameraResetTick, setCameraResetTick] = useState(0);
-  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [locale, setLocale] = useState<Locale>('en');
+  const [params, setParams] = useState<RooflineParams>(WORKLOAD_PRESETS[1].params);
+  const [attention, setAttention] = useState<AttentionMode>('flash3');
+  const [zeroStage, setZeroStage] = useState<ZeroStage>(3);
+  const [lighting, setLighting] = useState<LightingMode>('blackwell');
+  const [cutaway, setCutaway] = useState<boolean>(false);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('hero');
+  const [stagePaused, setStagePaused] = useState<boolean>(false);
+  const [cameraResetTick, setCameraResetTick] = useState<number>(0);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [activeModule, setActiveModule] = useState<WorkbenchModule>('roofline');
 
-  // Tab 04: Disaggregated Prefill-Decode (DistServe) controls
+  const [workbenchReady, setWorkbenchReady] = useState<boolean>(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWorkbenchReady(true), 220);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const [totalClusterGpus, setTotalClusterGpus] = useState<number>(8);
   const [prefillGpus, setPrefillGpus] = useState<number>(3);
-  const [interconnect, setInterconnect] = useState<InterconnectType>("NVLINK_5");
+  const [interconnect, setInterconnect] = useState<InterconnectType>('NVLINK_5');
 
-  // Tab 05: Continuous Batching M/G/1 Queueing SLA controls
-  const [arrivalRps, setArrivalRps] = useState<number>(8.0);
+  const [arrivalRps, setArrivalRps] = useState<number>(12.0);
   const [ttftSlaMs, setTtftSlaMs] = useState<number>(500);
   const [tpotSlaMs, setTpotSlaMs] = useState<number>(35);
   const [serviceCv, setServiceCv] = useState<number>(0.85);
 
   const t = TRANSLATIONS[locale];
-
   const analysis = useMemo(() => computeRooflineAnalysis(params), [params]);
 
-  const blockAllocation = useMemo(() => {
-    const seqsForMatrix = Math.max(4, Math.min(36, Math.round(params.batchSize / 2)));
-    const effectiveTokens = Math.min(
-      192,
-      Math.max(48, Math.round((params.promptTokens + params.outputTokens) / 32))
-    );
-    const sharedBlocks = params.pagedAttention
-      ? Math.max(2, Math.round(params.prefixCacheRatio * 14))
-      : 0;
-    return allocatePagedBlocks(
-      128,
-      seqsForMatrix,
-      effectiveTokens,
-      params.pagedAttention,
-      sharedBlocks
-    );
-  }, [params]);
+  const snapshot = useMemo(
+    () => computeObservatorySnapshot({ params, attention, zeroStage }),
+    [params, attention, zeroStage],
+  );
 
   const safePrefillGpus = Math.max(1, Math.min(totalClusterGpus - 1, prefillGpus));
 
@@ -83,12 +86,12 @@ export function App() {
       outputTokens: params.outputTokens,
       prefixCacheRatio: params.prefixCacheRatio,
     }),
-    [params, totalClusterGpus, safePrefillGpus, interconnect]
+    [params, totalClusterGpus, safePrefillGpus, interconnect],
   );
 
   const disaggAnalysis = useMemo(
     () => computeDisaggregatedCluster(disaggParams),
-    [disaggParams]
+    [disaggParams],
   );
 
   const queueParams = useMemo(
@@ -110,7 +113,7 @@ export function App() {
       tpotSlaMs,
       serviceCv,
     }),
-    [params, arrivalRps, ttftSlaMs, tpotSlaMs, serviceCv]
+    [params, arrivalRps, ttftSlaMs, tpotSlaMs, serviceCv],
   );
 
   const queueAnalysis = useMemo(() => computeQueueSlaAnalysis(queueParams), [queueParams]);
@@ -120,42 +123,61 @@ export function App() {
     setPrefillGpus((prev) => Math.max(1, Math.min(n - 1, prev)));
   };
 
-  const weightsPct = Math.min(100, (analysis.weightsGb / analysis.totalVramGb) * 100);
-  const kvPct = Math.min(100 - weightsPct, (analysis.kvPoolGb / analysis.totalVramGb) * 100);
+  const handleToggleCutaway = (force?: boolean) => {
+    setCutaway((prev) => (typeof force === 'boolean' ? force : !prev));
+  };
+
+  const handleJumpToWorkbench = () => {
+    setWorkbenchReady(true);
+    setCutaway(false);
+    setCameraPreset('hero');
+    setLighting('blackwell');
+    setParams((p) => ({ ...p, pagedAttention: false }));
+    window.scrollTo({ top: 470, behavior: 'instant' });
+  };
 
   useEffect(() => {
-    const TAB_ORDER: readonly StudioTab[] = ["roofline", "speculative", "finops", "disaggregated", "queue"];
+    const MOD_ORDER: readonly WorkbenchModule[] = [
+      'roofline',
+      'speculative',
+      'disaggregated',
+      'queue',
+      'finops',
+    ];
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (e.key >= "1" && e.key <= "5") {
-        const nextTab = TAB_ORDER[Number(e.key) - 1];
-        if (nextTab) setActiveTab(nextTab);
-      } else if (e.code === "Space" || e.key === " ") {
+      if (e.key >= '1' && e.key <= '5') {
+        const nextMod = MOD_ORDER[Number(e.key) - 1];
+        if (nextMod) {
+          setWorkbenchReady(true);
+          setActiveModule(nextMod);
+        }
+      } else if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         setStagePaused((p) => !p);
-      } else if (e.key === "r" || e.key === "R") {
+      } else if (e.key === 'r' || e.key === 'R') {
         setCameraResetTick((c) => c + 1);
-      } else if (e.key === "l" || e.key === "L") {
-        setLocale((prev) => (prev === "en" ? "vi" : "en"));
-      } else if (e.key === "?") {
+      } else if (e.key === 'l' || e.key === 'L') {
+        setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
+      } else if (e.key === '?') {
         setShowShortcuts((s) => !s);
-      } else if (e.key === "Escape") {
+      } else if (e.key === 'Escape') {
         setShowShortcuts(false);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   return (
@@ -164,9 +186,13 @@ export function App() {
         <div className="topbar-inner">
           <div className="brand-lockup">
             <div className="brand-die">TR</div>
-            <div>
+            <div className="brand-copy">
               <h1 className="brand-title">Tensor Roofline Studio</h1>
-              <div className="brand-sub">{t.brandSub}</div>
+              <span className="brand-sub hide-tablet">
+                {locale === 'vi'
+                  ? 'Roofline 3D B200/H100 · FlashAttention-3 · Ma trận KV'
+                  : 'B200/H100 3D Roofline · FlashAttention-3 · Paged KV'}
+              </span>
             </div>
           </div>
 
@@ -174,27 +200,42 @@ export function App() {
             <div className="lang-toggle" role="group" aria-label="Language toggle">
               <button
                 type="button"
-                className={`lang-btn ${locale === "en" ? "active" : ""}`}
-                onClick={() => setLocale("en")}
-                aria-pressed={locale === "en"}
+                data-testid="lang-en-btn"
+                className={`lang-btn ${locale === 'en' ? 'active' : ''}`}
+                onClick={() => setLocale('en')}
+                aria-pressed={locale === 'en'}
               >
                 EN
               </button>
               <button
                 type="button"
-                className={`lang-btn ${locale === "vi" ? "active" : ""}`}
-                onClick={() => setLocale("vi")}
-                aria-pressed={locale === "vi"}
+                data-testid="lang-vi-btn"
+                className={`lang-btn ${locale === 'vi' ? 'active' : ''}`}
+                onClick={() => setLocale('vi')}
+                aria-pressed={locale === 'vi'}
               >
                 VI
               </button>
             </div>
-            <span className="pill accent-copper">{t.badgeTwin}</span>
-            <span className={`pill ${analysis.oom ? "accent-crimson" : "accent-emerald"}`}>
+
+            <span className="pill accent-copper hide-mobile">{t.badgeTwin}</span>
+
+            <span className={`pill ${analysis.oom ? 'accent-crimson' : 'accent-emerald'}`}>
               {analysis.oom ? t.statusOom : t.statusFit}
             </span>
+
+            <button
+              type="button"
+              data-testid="jump-workbench-btn"
+              onClick={handleJumpToWorkbench}
+              className="pill accent-cyan"
+              style={{ cursor: 'pointer' }}
+            >
+              {locale === 'vi' ? 'Bàn Phân Tích ↓' : 'Coupled Workbench ↓'}
+            </button>
+
             <a
-              className="pill"
+              className="pill hide-tablet"
               href="https://github.com/tvt987/tensor-roofline-studio"
               target="_blank"
               rel="noreferrer"
@@ -202,7 +243,7 @@ export function App() {
               {t.githubRepo}
             </a>
             <a
-              className="pill accent-cyan"
+              className="pill hide-tablet"
               href="https://tvt987.github.io/"
               target="_blank"
               rel="noreferrer"
@@ -214,9 +255,9 @@ export function App() {
               data-testid="shortcuts-toggle-btn"
               onClick={() => setShowShortcuts((s) => !s)}
               aria-expanded={showShortcuts}
-              title={t.shortcutLegend}
-              className={`pill ${showShortcuts ? "accent-copper" : ""}`}
-              style={{ cursor: "pointer" }}
+              title={t.shortcutTitle}
+              className={`pill ${showShortcuts ? 'accent-copper' : ''}`}
+              style={{ cursor: 'pointer' }}
             >
               ?
             </button>
@@ -225,121 +266,60 @@ export function App() {
       </header>
 
       <main className="main-container">
-        {/* Preset strip */}
-        <section className="preset-row" aria-label="Architecture Presets">
-          {WORKLOAD_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className="preset-chip"
-              onClick={() => {
-                setParams(preset.params);
-                if (preset.id === "b200-nvfp4-llama70b") {
-                  setArrivalRps(12.0);
-                }
-              }}
-              title={preset.summary}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </section>
+        <section className="hero-stage-grid" aria-label="3D GPU Roofline Observatory and Controls">
+          <RooflineObservatoryStage
+            locale={locale}
+            snapshot={snapshot}
+            lighting={lighting}
+            onLightingChange={setLighting}
+            cutaway={cutaway}
+            onToggleCutaway={handleToggleCutaway}
+            cameraPreset={cameraPreset}
+            onCameraPresetChange={setCameraPreset}
+            paused={stagePaused}
+            onTogglePaused={() => setStagePaused((p) => !p)}
+            cameraResetTick={cameraResetTick}
+            onTogglePagedAttention={() =>
+              setParams((p) => ({ ...p, pagedAttention: !p.pagedAttention }))
+            }
+            onToggleAttentionMode={() =>
+              setAttention((a) => (a === 'flash3' ? 'naive' : 'flash3'))
+            }
+          />
 
-        {/* Live Telemetry KPI Ribbon */}
-        <section className="kpi-ribbon" aria-label="Cluster Physics Metrics">
-          <div className={`kpi-card ${analysis.oom ? "crimson" : "copper"}`}>
-            <span className="kpi-label">{t.kpiHbmUtil}</span>
-            <span className="kpi-value">{analysis.vramUtilizationPct}%</span>
-            <span className="kpi-detail">
-              {(analysis.weightsGb + analysis.kvPoolGb).toFixed(1)} / {analysis.totalVramGb} GB
-            </span>
-          </div>
-
-          <div className="kpi-card cyan">
-            <span className="kpi-label">{t.kpiThroughput}</span>
-            <span className="kpi-value">{analysis.throughputTokS.toLocaleString()}</span>
-            <span className="kpi-detail">
-              {t.kpiTokPerSecBatch} {params.batchSize}
-            </span>
-          </div>
-
-          <div className="kpi-card emerald">
-            <span className="kpi-label">{t.kpiTtftTpot}</span>
-            <span className="kpi-value">{analysis.tpotMs} ms</span>
-            <span className="kpi-detail">TTFT {analysis.ttftMs} ms</span>
-          </div>
-
-          <div className="kpi-card">
-            <span className="kpi-label">{t.kpiRidgePoint}</span>
-            <span className="kpi-value">{analysis.ridgePointFlopsPerByte}</span>
-            <span className="kpi-detail">{t.kpiFlopsPerByte}</span>
-          </div>
-
-          <div className="kpi-card cyan">
-            <span className="kpi-label">{t.kpiSpecGain}</span>
-            <span className="kpi-value">{analysis.speculativeSpeedup}x</span>
-            <span className="kpi-detail">
-              E[tok] = {analysis.expectedTokensPerStep} {t.kpiPerStep}
-            </span>
-          </div>
-
-          <div className="kpi-card copper">
-            <span className="kpi-label">{t.kpiFinopsCost}</span>
-            <span className="kpi-value">${analysis.costPer1mTokensUsd.toFixed(3)}</span>
-            <span className="kpi-detail">
-              {t.kpiPer1mTok} (${analysis.clusterHourlyUsd}/hr)
-            </span>
-          </div>
-        </section>
-
-        {/* Primary View Tabs (5 Views) */}
-        <nav className="tab-bar" aria-label="Studio Views">
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "roofline" ? "active" : ""}`}
-            onClick={() => setActiveTab("roofline")}
-          >
-            {t.tab01}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "speculative" ? "active" : ""}`}
-            onClick={() => setActiveTab("speculative")}
-          >
-            {t.tab02}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "finops" ? "active" : ""}`}
-            onClick={() => setActiveTab("finops")}
-          >
-            {t.tab03}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "disaggregated" ? "active" : ""}`}
-            onClick={() => setActiveTab("disaggregated")}
-          >
-            {t.tab04}
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "queue" ? "active" : ""}`}
-            onClick={() => setActiveTab("queue")}
-          >
-            {t.tab05}
-          </button>
-        </nav>
-
-        <section className="workspace-grid">
-          {/* Left Silicon Parameter Controls */}
-          <aside className="panel" aria-label="Hardware and Workload Controls">
-            <div className="panel-header">
-              <h2 className="panel-title">{t.ctrlTopologyTitle}</h2>
-              <span className="pill">{GPU_CATALOG[params.gpuId].arch}</span>
+          <aside className="hero-control-rail" aria-label="Silicon and Kernel Controls">
+            <div className="rail-header">
+              <h2 className="rail-title">
+                {locale === 'vi' ? 'Cấu Hình Silicon & Nhân' : 'Silicon & Kernel Studio'}
+              </h2>
+              <span className="rail-arch-tag">{GPU_CATALOG[params.gpuId].shortName}</span>
             </div>
 
-            <div className="control-group">
+            <div className="preset-grid" aria-label="Workload Presets">
+              {WORKLOAD_PRESETS.slice(0, 4).map((preset) => {
+                const short = PRESET_SHORT_LABELS[preset.id]?.[locale] ?? preset.label;
+                const isSelected =
+                  params.gpuId === preset.params.gpuId &&
+                  params.modelId === preset.params.modelId &&
+                  params.weightPrecision === preset.params.weightPrecision;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`preset-chip ${isSelected ? 'active' : ''}`}
+                    onClick={() => {
+                      setParams(preset.params);
+                      if (preset.id === 'b200-nvfp4-llama70b') setArrivalRps(12.0);
+                    }}
+                    title={preset.summary}
+                  >
+                    {short}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="rail-group">
               <label className="control-label" htmlFor="gpu-select">
                 {t.ctrlGpuSku}
               </label>
@@ -351,13 +331,13 @@ export function App() {
               >
                 {Object.values(GPU_CATALOG).map((gpu) => (
                   <option key={gpu.gpuId} value={gpu.gpuId}>
-                    {gpu.name} — {gpu.hbmBwTbS} TB/s (${gpu.hourlyUsd}/hr)
+                    {gpu.shortName} — {gpu.hbmBwTbS} TB/s (${gpu.hourlyUsd}/h)
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="control-group">
+            <div className="rail-group">
               <label className="control-label" htmlFor="model-select">
                 {t.ctrlModel}
               </label>
@@ -369,25 +349,25 @@ export function App() {
               >
                 {Object.values(MODEL_CATALOG).map((model) => (
                   <option key={model.modelId} value={model.modelId}>
-                    {model.name} ({model.architectureNote})
+                    {model.name}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="control-group">
+            <div className="rail-group">
               <div className="control-row">
                 <span className="control-label">{t.ctrlTp}</span>
                 <span className="control-val">
-                  {params.tensorParallel}x GPU ({analysis.totalVramGb} GB HBM)
+                  {params.tensorParallel}x ({analysis.totalVramGb} GB)
                 </span>
               </div>
-              <div className="seg-group">
+              <div className="seg-group seg-group-4">
                 {[1, 2, 4, 8].map((tp) => (
                   <button
                     key={tp}
                     type="button"
-                    className={`seg-btn ${params.tensorParallel === tp ? "active" : ""}`}
+                    className={`seg-btn ${params.tensorParallel === tp ? 'active' : ''}`}
                     onClick={() => setParams((p) => ({ ...p, tensorParallel: tp }))}
                   >
                     TP={tp}
@@ -396,68 +376,101 @@ export function App() {
               </div>
             </div>
 
-            <div className="control-group">
+            <div className="rail-group">
               <div className="control-row">
                 <span className="control-label">{t.ctrlWeightPrec}</span>
-                {analysis.nvfp4Native && (
-                  <span className="pill accent-copper" style={{ padding: "2px 6px", fontSize: 10 }}>
-                    {t.ctrlNvfp4Badge}
-                  </span>
-                )}
+                <span className="control-val">{snapshot.peakTflops.toLocaleString()} TF</span>
               </div>
               <div className="seg-group seg-group-4">
-                {(["FP16", "FP8", "INT4_AWQ", "NVFP4"] as WeightPrecision[]).map((prec) => (
+                {(['FP16', 'FP8', 'INT4_AWQ', 'NVFP4'] as WeightPrecision[]).map((prec) => (
                   <button
                     key={prec}
                     type="button"
-                    className={`seg-btn ${params.weightPrecision === prec ? "active-copper" : ""}`}
+                    className={`seg-btn ${params.weightPrecision === prec ? 'active-copper' : ''}`}
                     onClick={() => setParams((p) => ({ ...p, weightPrecision: prec }))}
                   >
-                    {prec === "INT4_AWQ" ? "INT4" : prec}
+                    {prec === 'INT4_AWQ' ? 'INT4' : prec}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="control-group">
-              <span className="control-label">{t.ctrlKvAllocDtype}</span>
-              <div className="seg-group">
+            <div className="rail-group">
+              <span className="control-label">
+                {locale === 'vi' ? 'Bộ Nhớ KV & Nhân Attention' : 'KV Allocator & Attention'}
+              </span>
+              <div className="seg-group seg-group-2">
                 <button
                   type="button"
-                  className={`seg-btn ${params.pagedAttention ? "active" : ""}`}
+                  className={`seg-btn ${params.pagedAttention ? 'active' : ''}`}
                   onClick={() => setParams((p) => ({ ...p, pagedAttention: true }))}
                 >
-                  {t.ctrlPagedBtn}
+                  Paged KV
                 </button>
                 <button
                   type="button"
-                  className={`seg-btn ${!params.pagedAttention ? "active-crimson" : ""}`}
+                  className={`seg-btn ${!params.pagedAttention ? 'active-crimson' : ''}`}
                   onClick={() => setParams((p) => ({ ...p, pagedAttention: false }))}
                 >
-                  {t.ctrlContigBtn}
+                  {locale === 'vi' ? 'Liên tục' : 'Contiguous'}
                 </button>
               </div>
-              <div className="seg-group">
-                {(["FP8_E4M3", "FP16"] as KvPrecision[]).map((kv) => (
+              <div className="seg-group seg-group-2">
+                <button
+                  type="button"
+                  className={`seg-btn ${attention === 'flash3' ? 'active' : ''}`}
+                  onClick={() => setAttention('flash3')}
+                >
+                  Flash-3
+                </button>
+                <button
+                  type="button"
+                  className={`seg-btn ${attention === 'naive' ? 'active-crimson' : ''}`}
+                  onClick={() => setAttention('naive')}
+                >
+                  Naive N^2
+                </button>
+              </div>
+              <div className="seg-group seg-group-2">
+                {(['FP8_E4M3', 'FP16'] as KvPrecision[]).map((kv) => (
                   <button
                     key={kv}
                     type="button"
-                    className={`seg-btn ${params.kvPrecision === kv ? "active" : ""}`}
+                    className={`seg-btn ${params.kvPrecision === kv ? 'active' : ''}`}
                     onClick={() => setParams((p) => ({ ...p, kvPrecision: kv }))}
                   >
-                    KV: {kv}
+                    {kv === 'FP8_E4M3' ? 'KV FP8' : 'KV FP16'}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="control-group">
+            <div className="rail-group">
+              <div className="control-row">
+                <span className="control-label">ZeRO Stage (70B · 8x)</span>
+                <span className="control-val">{snapshot.zeroColumn.totalGb.toFixed(0)} GB/GPU</span>
+              </div>
+              <div className="seg-group seg-group-4">
+                {([0, 1, 2, 3] as ZeroStage[]).map((zs) => (
+                  <button
+                    key={zs}
+                    type="button"
+                    className={`seg-btn ${zeroStage === zs ? 'active-copper' : ''}`}
+                    onClick={() => setZeroStage(zs)}
+                  >
+                    Z-{zs}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rail-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="batch-slider">
                   {t.ctrlBatchSize}
                 </label>
                 <span className="control-val">
-                  {params.batchSize} ({t.ctrlMaxFit}: {analysis.maxBatchFit})
+                  {params.batchSize} (max {analysis.maxBatchFit})
                 </span>
               </div>
               <input
@@ -471,7 +484,7 @@ export function App() {
               />
             </div>
 
-            <div className="control-group">
+            <div className="rail-group">
               <div className="control-row">
                 <label className="control-label" htmlFor="prompt-slider">
                   {t.ctrlPromptContext}
@@ -485,198 +498,77 @@ export function App() {
                 max={32768}
                 step={256}
                 value={params.promptTokens}
-                onChange={(e) => setParams((p) => ({ ...p, promptTokens: Number(e.target.value) }))}
-              />
-            </div>
-
-            <div className="control-group">
-              <div className="control-row">
-                <label className="control-label" htmlFor="prefix-slider">
-                  {t.ctrlCowPrefix}
-                </label>
-                <span className="control-val">{Math.round(params.prefixCacheRatio * 100)}%</span>
-              </div>
-              <input
-                id="prefix-slider"
-                type="range"
-                min={0}
-                max={80}
-                step={5}
-                disabled={!params.pagedAttention}
-                value={Math.round(params.prefixCacheRatio * 100)}
                 onChange={(e) =>
-                  setParams((p) => ({ ...p, prefixCacheRatio: Number(e.target.value) / 100 }))
+                  setParams((p) => ({ ...p, promptTokens: Number(e.target.value) }))
                 }
               />
             </div>
 
-            <div className="control-group">
-              <div className="control-row">
-                <label className="control-label" htmlFor="spec-k-slider">
-                  {t.ctrlSpecDraft}
-                </label>
-                <span className="control-val">
-                  K={params.speculativeK} (a={params.speculativeAlpha.toFixed(2)})
+            <div className="rail-metrics-grid">
+              <div className="rail-metric-box">
+                <span className="rail-metric-lbl">{locale === 'vi' ? 'Đỉnh Ridge' : 'Ridge AI'}</span>
+                <span className="rail-metric-val">{analysis.ridgePointFlopsPerByte} F/B</span>
+              </div>
+              <div className="rail-metric-box">
+                <span className="rail-metric-lbl">{locale === 'vi' ? 'Thông lượng' : 'Throughput'}</span>
+                <span className="rail-metric-val">{analysis.throughputTokS.toLocaleString()} t/s</span>
+              </div>
+              <div className="rail-metric-box">
+                <span className="rail-metric-lbl">TTFT / TPOT</span>
+                <span className="rail-metric-val">
+                  {analysis.ttftMs}/{analysis.tpotMs}ms
                 </span>
               </div>
-              <input
-                id="spec-k-slider"
-                type="range"
-                min={0}
-                max={8}
-                step={1}
-                value={params.speculativeK}
-                onChange={(e) => setParams((p) => ({ ...p, speculativeK: Number(e.target.value) }))}
-              />
-              <input
-                aria-label="Speculative Acceptance Alpha"
-                type="range"
-                min={30}
-                max={94}
-                step={2}
-                value={Math.round(params.speculativeAlpha * 100)}
-                onChange={(e) =>
-                  setParams((p) => ({ ...p, speculativeAlpha: Number(e.target.value) / 100 }))
-                }
-              />
+              <div className="rail-metric-box">
+                <span className="rail-metric-lbl">Flash IO</span>
+                <span className="rail-metric-val">{snapshot.flashSavings.toFixed(2)}x</span>
+              </div>
             </div>
           </aside>
-
-          {/* Right Analytical Viewport */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-            {activeTab === "roofline" && (
-              <>
-                <div className="visual-stack">
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">{t.panel3dHbmTitle}</h2>
-                      <span className="pill">{t.panel3dHbmBadge}</span>
-                    </div>
-                    <Suspense fallback={<SiliconSkeleton variant="canvas" label={t.skeletonLoading} />}>
-                      <HbmBlockMatrix3D
-                        allocation={blockAllocation}
-                        pagedAttention={params.pagedAttention}
-                        oom={analysis.oom}
-                        t={t}
-                        paused={stagePaused}
-                        cameraResetTick={cameraResetTick}
-                        onTogglePause={() => setStagePaused((p) => !p)}
-                      />
-                    </Suspense>
-                  </div>
-
-                  <div className="panel">
-                    <div className="panel-header">
-                      <h2 className="panel-title">{t.panelRooflineTitle}</h2>
-                      <span className="pill accent-copper">{analysis.gpuShort}</span>
-                    </div>
-                    <Suspense fallback={<SiliconSkeleton variant="canvas" label={t.skeletonLoading} />}>
-                      <RooflineChartCanvas analysis={analysis} t={t} />
-                    </Suspense>
-                  </div>
-                </div>
-
-                {/* HBM Budget Breakdown Panel */}
-                <div className="panel cv-auto">
-                  <div className="panel-header">
-                    <h2 className="panel-title">{t.panelMemoryTitle}</h2>
-                    <span className={`pill ${analysis.oom ? "accent-crimson" : "accent-emerald"}`}>
-                      {t.panelKvWasteBadge}: {analysis.kvWastePct}%
-                    </span>
-                  </div>
-
-                  <div className="vram-bar-track" aria-label="HBM VRAM Partition Bar">
-                    <div
-                      className="vram-seg-weights"
-                      style={{ width: `${weightsPct}%` }}
-                      title={`${t.legendWeights}: ${analysis.weightsGb} GB`}
-                    />
-                    <div
-                      className="vram-seg-kv"
-                      style={{ width: `${kvPct}%` }}
-                      title={`${t.legendKvPool}: ${analysis.kvPoolGb} GB`}
-                    />
-                    {analysis.oom && (
-                      <div className="vram-seg-overflow" style={{ flex: 1 }} title="OOM Spill" />
-                    )}
-                  </div>
-
-                  <div className="legend-row">
-                    <span className="legend-item">
-                      <span className="swatch" style={{ background: "#ff5500" }} />
-                      {t.legendWeights}: {analysis.weightsGb} GB ({weightsPct.toFixed(1)}%)
-                    </span>
-                    <span className="legend-item">
-                      <span className="swatch" style={{ background: "#00d8ff" }} />
-                      {t.legendKvPool} ({params.kvPrecision}): {analysis.kvPoolGb} GB
-                    </span>
-                    <span className="legend-item">
-                      <span className="swatch" style={{ background: "#1e293b" }} />
-                      {t.legendTotalHbm}: {analysis.totalVramGb} GB (TP={analysis.tensorParallel})
-                    </span>
-                  </div>
-
-                  <div className={`note-box ${analysis.oom ? "warn" : ""}`}>
-                    {analysis.oom
-                      ? `${t.oomAlertPrefix} (${(analysis.totalVramGb * 0.92).toFixed(1)} GB). ${t.oomAlertSuffix} ${analysis.maxBatchFit}.`
-                      : `${t.diagPrefix} ${analysis.prefillOi} FLOPs/B (${analysis.prefillRegime.replace(/_/g, " ")}, TTFT ${analysis.ttftMs} ms). ${t.diagDecodePrefix} ${analysis.decodeOi} FLOPs/B (${analysis.decodeRegime.replace(/_/g, " ")}, TPOT ${analysis.tpotMs} ms @ ${analysis.speculativeSpeedup}x). ${t.diagMaxSafeBatch}: ${analysis.maxBatchFit}.`}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {activeTab === "speculative" && (
-              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
-                <SpeculativeLabTab params={params} t={t} />
-              </Suspense>
-            )}
-
-            {activeTab === "finops" && (
-              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
-                <FinOpsDeployTab params={params} analysis={analysis} t={t} />
-              </Suspense>
-            )}
-
-            {activeTab === "disaggregated" && (
-              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
-                <DisaggregatedDistServeTab
-                  disaggParams={disaggParams}
-                  analysis={disaggAnalysis}
-                  onChangeTotalGpus={handleChangeTotalGpus}
-                  onChangePrefillGpus={setPrefillGpus}
-                  onChangeInterconnect={setInterconnect}
-                  t={t}
-                />
-              </Suspense>
-            )}
-
-            {activeTab === "queue" && (
-              <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
-                <QueueSlaNvfp4Tab
-                  rooflineParams={params}
-                  rooflineAnalysis={analysis}
-                  disaggParams={disaggParams}
-                  disaggAnalysis={disaggAnalysis}
-                  queueParams={queueParams}
-                  queueAnalysis={queueAnalysis}
-                  onChangeArrivalRps={setArrivalRps}
-                  onChangeTtftSla={setTtftSlaMs}
-                  onChangeTpotSla={setTpotSlaMs}
-                  onChangeServiceCv={setServiceCv}
-                  onSelectPrecision={(prec) => setParams((p) => ({ ...p, weightPrecision: prec }))}
-                  t={t}
-                />
-              </Suspense>
-            )}
-          </div>
         </section>
+
+        {workbenchReady ? (
+          <Suspense fallback={<SiliconSkeleton variant="tab" label={t.skeletonLoading} />}>
+            <DeepWorkbench
+              locale={locale}
+              t={t}
+              activeModule={activeModule}
+              onChangeModule={setActiveModule}
+              params={params}
+              analysis={analysis}
+              snapshot={snapshot}
+              attention={attention}
+              onChangeAttention={setAttention}
+              zeroStage={zeroStage}
+              onChangeZeroStage={setZeroStage}
+              disaggParams={disaggParams}
+              disaggAnalysis={disaggAnalysis}
+              onChangeTotalGpus={handleChangeTotalGpus}
+              onChangePrefillGpus={setPrefillGpus}
+              onChangeInterconnect={setInterconnect}
+              queueParams={queueParams}
+              queueAnalysis={queueAnalysis}
+              onChangeArrivalRps={setArrivalRps}
+              onChangeTtftSla={setTtftSlaMs}
+              onChangeTpotSla={setTpotSlaMs}
+              onChangeServiceCv={setServiceCv}
+              onSelectPrecision={(prec) => setParams((p) => ({ ...p, weightPrecision: prec }))}
+            />
+          </Suspense>
+        ) : (
+          <SiliconSkeleton variant="tab" label={t.skeletonLoading} />
+        )}
       </main>
 
       <footer className="footer-strip">
         <span>{t.footerLeft}</span>
         <span>
           {t.footerRightPrefix}
-          <a href="https://github.com/tvt987/tensor-roofline-studio" target="_blank" rel="noreferrer">
+          <a
+            href="https://github.com/tvt987/tensor-roofline-studio"
+            target="_blank"
+            rel="noreferrer"
+          >
             {t.footerSourceLink}
           </a>
         </span>
@@ -685,16 +577,18 @@ export function App() {
       {showShortcuts && (
         <aside
           data-testid="shortcut-legend-pill"
-          className="shortcut-popover"
+          className="shortcut-popover scroll-contain"
           aria-label={t.shortcutTitle}
         >
           <div className="panel-header" style={{ paddingBottom: 6 }}>
-            <span style={{ fontWeight: 700, color: "#ff8547", fontSize: 10 }}>{t.shortcutTitle}</span>
+            <span style={{ fontWeight: 700, color: '#ff8547', fontSize: 10 }}>
+              {t.shortcutTitle}
+            </span>
             <button
               type="button"
               onClick={() => setShowShortcuts(false)}
               className="preset-chip"
-              style={{ padding: "2px 6px", fontSize: 9 }}
+              style={{ padding: '2px 6px', fontSize: 9 }}
             >
               {t.shortcutClose}
             </button>
@@ -716,7 +610,14 @@ export function App() {
               <span>{t.shortcutLang}</span>
               <kbd className="shortcut-kbd">L</kbd>
             </div>
-            <div className="shortcut-row" style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--border-subtle)", paddingTop: 6 }}>
+            <div
+              className="shortcut-row"
+              style={{
+                gridColumn: '1 / -1',
+                borderTop: '1px solid var(--border-subtle)',
+                paddingTop: 6,
+              }}
+            >
               <span>{t.shortcutLegend}</span>
               <kbd className="shortcut-kbd">?</kbd>
             </div>

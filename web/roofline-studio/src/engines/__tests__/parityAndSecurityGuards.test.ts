@@ -246,20 +246,22 @@ describe("1:1 Python-TypeScript Physics Parity & Security/i18n Guards", () => {
     expect(TRANSLATIONS.vi.queueExportJson).not.toBe(TRANSLATIONS.en.queueExportJson);
   });
 
-  it("Code Splitting Guard: App.tsx lazy-loads 3D HBM, Roofline SVG, and secondary tabs", () => {
+  it("Code Splitting Guard: App.tsx defers DeepWorkbench into lazy chunk while keeping 3D Observatory persistent", () => {
     const appSrc = fs.readFileSync(path.join(SRC_ROOT, "App.tsx"), "utf-8");
-    expect(appSrc).toContain('lazy(() => import("./components/HbmBlockMatrix3D"))');
-    expect(appSrc).toContain('lazy(() => import("./components/RooflineChartCanvas"))');
-    expect(appSrc).toContain('lazy(() => import("./components/DisaggregatedDistServeTab"))');
-    expect(appSrc).toContain('lazy(() => import("./components/QueueSlaNvfp4Tab"))');
+    expect(appSrc).toContain("RooflineObservatoryStage");
+    expect(appSrc).toContain("lazy(() => import('./components/DeepWorkbench'))");
     expect(appSrc).toContain("<Suspense");
   });
 
-  it("Vite ManualChunks Guard: vite.config.ts isolates three and react vendor chunks", () => {
+  it("Vite ManualChunks Guard: vite.config.ts normalizes Windows paths, sets base './', and splits <= 5 chunks", () => {
     const viteCfg = fs.readFileSync(path.join(WEB_ROOT, "vite.config.ts"), "utf-8");
+    expect(viteCfg).toContain("base: './'");
+    expect(viteCfg).toContain("split('\\\\').join('/')");
     expect(viteCfg).toContain("manualChunks");
-    expect(viteCfg).toContain('return "three"');
-    expect(viteCfg).toContain('return "react"');
+    expect(viteCfg).toContain("return 'three-vendor'");
+    expect(viteCfg).toContain("return 'react-vendor'");
+    expect(viteCfg).toContain("return 'observatory-3d'");
+    expect(viteCfg).toContain("return 'workbench-deep'");
   });
 
   it("Responsive Grid Guard: index.css enforces min-width: 0 on panels and minmax(0, 1fr) on responsive grids", () => {
