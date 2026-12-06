@@ -78,7 +78,7 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
 
     const width = Math.max(300, container.clientWidth);
     const height = Math.max(280, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     container.replaceChildren();
     container.appendChild(renderer.domElement);
@@ -259,7 +259,7 @@ export const HbmBlockMatrix3D: React.FC<HbmBlockMatrix3DProps> = ({
       const h = Math.max(280, container.clientHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h);
     };
     window.addEventListener("resize", onResize);
