@@ -16,6 +16,15 @@ import type {
   LightingMode,
   ObservatorySnapshot,
 } from '../engines/observatoryModel';
+import {
+  ROOFLINE_ACTIVITY_PHASES,
+  createRooflineDirectorState,
+  getRooflineActivityPhase,
+  nextRooflineActivityPhaseId,
+  stepRooflineActivityDirector,
+  type RooflineActivityPhaseId,
+  type RooflineDirectorState,
+} from '../engines/rooflineActivityDirector';
 import type { Locale } from '../i18n/translations';
 
 export interface RooflineObservatoryStageProps {
@@ -32,6 +41,10 @@ export interface RooflineObservatoryStageProps {
   cameraResetTick: number;
   onTogglePagedAttention: () => void;
   onToggleAttentionMode: () => void;
+  activityPhase: RooflineActivityPhaseId;
+  autoCycle: boolean;
+  onSelectActivityPhase: (phaseId: RooflineActivityPhaseId, keepAutoCycle?: boolean) => void;
+  onToggleAutoCycle: () => void;
 }
 
 interface CameraFlight {
@@ -61,6 +74,10 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   cameraResetTick,
   onTogglePagedAttention,
   onToggleAttentionMode,
+  activityPhase,
+  autoCycle,
+  onSelectActivityPhase,
+  onToggleAutoCycle,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fpsReadoutRef = useRef<HTMLSpanElement | null>(null);
@@ -86,6 +103,20 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   cutawayRef.current = cutaway;
   const selectedBlockRef = useRef(selectedBlock);
   selectedBlockRef.current = selectedBlock;
+  const activityPhaseRef = useRef<RooflineActivityPhaseId>(activityPhase);
+  activityPhaseRef.current = activityPhase;
+
+  const directorStateRef = useRef<RooflineDirectorState>(
+    createRooflineDirectorState(activityPhase, autoCycle),
+  );
+  useEffect(() => {
+    directorStateRef.current = {
+      ...directorStateRef.current,
+      activePhaseId: activityPhase,
+      autoCycle,
+      phaseElapsedSec: 0,
+    };
+  }, [activityPhase, autoCycle]);
 
   const onToggleCutawayRef = useRef(onToggleCutaway);
   onToggleCutawayRef.current = onToggleCutaway;
@@ -93,6 +124,8 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   onToggleAttentionRef.current = onToggleAttentionMode;
   const onCameraPresetChangeRef = useRef(onCameraPresetChange);
   onCameraPresetChangeRef.current = onCameraPresetChange;
+  const onSelectActivityPhaseRef = useRef(onSelectActivityPhase);
+  onSelectActivityPhaseRef.current = onSelectActivityPhase;
 
   const flightRef = useRef<CameraFlight>({
     active: false,
@@ -287,6 +320,9 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
         onToggleAttentionRef.current();
       } else if (hit.kind === 'prefill' || hit.kind === 'decode') {
         flyToPreset('prefill-decode');
+      } else if (hit.kind === 'console' || hit.kind === 'engineer') {
+        const nextPhase = nextRooflineActivityPhaseId(activityPhaseRef.current);
+        onSelectActivityPhaseRef.current(nextPhase, false);
       }
     };
 
@@ -321,6 +357,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       lighting: lightingRef.current,
       cutaway: cutawayRef.current,
       selectedBlock: selectedBlockRef.current,
+      activityPhase: activityPhaseRef.current,
     });
 
     runtime.start((dt, elapsedSec) => {
@@ -333,6 +370,15 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
         if (tRaw >= 1) flight.active = false;
       }
       controls.update();
+      const stepped = stepRooflineActivityDirector(
+        directorStateRef.current,
+        dt,
+        pausedRef.current,
+      );
+      directorStateRef.current = stepped.state;
+      if (stepped.phaseChanged) {
+        onSelectActivityPhaseRef.current(stepped.phase.id, true);
+      }
       controller.updateFrame(dt, elapsedSec, pausedRef.current);
     });
 
@@ -362,14 +408,42 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       lighting,
       cutaway,
       selectedBlock,
+      activityPhase,
     });
     runtime.invalidateShadows();
     runtime.requestImmediateRender();
-  }, [snapshot, lighting, cutaway, selectedBlock]);
+  }, [snapshot, lighting, cutaway, selectedBlock, activityPhase]);
+
+  const activePhaseSpec = useMemo(
+    () => getRooflineActivityPhase(activityPhase),
+    [activityPhase],
+  );
 
   const activeCallout = useMemo(() => {
     const pick = hoveredPick ?? (selectedBlock !== null ? { kind: 'block' as const, index: selectedBlock } : null);
     if (!pick) return null;
+    if (pick.kind === 'engineer') {
+      return {
+        badge: locale === 'vi' ? 'KỸ SƯ HỆ THỐNG ML' : 'ML SYSTEMS ENGINEER',
+        title:
+          locale === 'vi'
+            ? `Pha ${activePhaseSpec.stepCode}: ${activePhaseSpec.labelVi}`
+            : `Phase ${activePhaseSpec.stepCode}: ${activePhaseSpec.labelEn}`,
+        metrics: `SM Occ ${activePhaseSpec.rig.smOccupancyPct}% · SRAM Hit ${activePhaseSpec.rig.sramHitPct}% · HBM -${activePhaseSpec.rig.hbmSavingsMultiplier.toFixed(1)}x`,
+        accent: activePhaseSpec.accentHex,
+      };
+    }
+    if (pick.kind === 'console') {
+      return {
+        badge: 'CUDA // HBM3e ROOFLINE CONSOLE',
+        title:
+          locale === 'vi'
+            ? 'Nhấp để chuyển pha hồ sơ nhân GPU kế tiếp'
+            : 'Click console to step to next GPU kernel phase',
+        metrics: `${activePhaseSpec.telemetryTagEn} · ${snapshot.gpuLabel} ${snapshot.peakTflops.toLocaleString()} TF`,
+        accent: activePhaseSpec.accentHex,
+      };
+    }
     if (pick.kind === 'block') {
       const st = snapshot.blocks[pick.index] ?? 0;
       const row = Math.floor(pick.index / KV_GRID_COLS);
@@ -421,7 +495,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       metrics: `BW ${snapshot.hbmBwTbs} TB/s · IO ${snapshot.flashSavings.toFixed(2)}x (${snapshot.flashHbmMb.toFixed(1)} vs ${snapshot.naiveHbmMb.toFixed(1)} MB)`,
       accent: snapshot.attention === 'flash3' ? '#19e3a1' : '#f43f5e',
     };
-  }, [hoveredPick, selectedBlock, snapshot, cutaway, locale]);
+  }, [hoveredPick, selectedBlock, snapshot, cutaway, locale, activePhaseSpec]);
 
   const isCleanroom = lighting === 'cleanroom';
   const hudBg = isCleanroom ? 'rgba(246, 248, 251, 0.92)' : 'rgba(10, 13, 19, 0.90)';
@@ -624,6 +698,88 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
           </div>
         </div>
       )}
+
+      <div
+        data-testid="living-profiling-bar"
+        className="stage-profiling-bar"
+        style={{ backgroundColor: hudBg, borderColor: hudBorder, color: hudText }}
+        role="region"
+        aria-label={locale === 'vi' ? 'Thanh điều phối nhân GPU trực tiếp' : 'GPU Kernel Living Profiling Bar'}
+      >
+        <div className="stage-prof-header">
+          <div className="stage-prof-title-wrap">
+            <span
+              className="stage-prof-dot"
+              style={{ backgroundColor: activePhaseSpec.accentHex }}
+            />
+            <span className="stage-prof-title">
+              {locale === 'vi' ? 'HỒ SƠ NHÂN GPU TRỰC TIẾP' : 'GPU KERNEL LIVING PROFILING'}
+            </span>
+            <span
+              data-testid="living-telemetry-tag"
+              className="stage-prof-tag hide-mobile"
+              style={{
+                borderColor: activePhaseSpec.accentHex,
+                color: activePhaseSpec.accentHex,
+              }}
+            >
+              {locale === 'vi' ? activePhaseSpec.telemetryTagVi : activePhaseSpec.telemetryTagEn}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="living-autocycle-btn"
+            onClick={onToggleAutoCycle}
+            aria-pressed={autoCycle}
+            className="stage-prof-auto-btn"
+            style={{
+              backgroundColor: autoCycle ? '#10b981' : 'transparent',
+              borderColor: autoCycle ? '#10b981' : hudBorder,
+              color: autoCycle ? '#04130d' : hudText,
+            }}
+          >
+            {locale === 'vi'
+              ? autoCycle
+                ? 'Tự động: BẬT'
+                : 'Tự động: TẮT'
+              : autoCycle
+                ? 'Auto-Cycle: ON'
+                : 'Auto-Cycle: OFF'}
+          </button>
+        </div>
+
+        <div className="stage-prof-phases" role="group" aria-label="GPU kernel choreography phases">
+          {ROOFLINE_ACTIVITY_PHASES.map((phase) => {
+            const isActive = phase.id === activityPhase;
+            return (
+              <button
+                key={phase.id}
+                type="button"
+                data-testid={`living-phase-${phase.id}`}
+                onClick={() => onSelectActivityPhase(phase.id, false)}
+                aria-pressed={isActive}
+                className="stage-prof-phase-btn"
+                style={{
+                  backgroundColor: isActive ? phase.accentHex : 'transparent',
+                  borderColor: isActive ? phase.accentHex : hudBorder,
+                  color: isActive ? '#060a10' : hudText,
+                }}
+              >
+                <span className="stage-prof-step">{phase.stepCode}</span>
+                <span>{locale === 'vi' ? phase.labelVi : phase.labelEn}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          data-testid="living-phase-caption"
+          className="stage-prof-caption hide-mobile"
+          style={{ color: hudMuted }}
+        >
+          {locale === 'vi' ? activePhaseSpec.summaryVi : activePhaseSpec.summaryEn}
+        </div>
+      </div>
 
       <div
         className="stage-legend-bar hide-mobile"

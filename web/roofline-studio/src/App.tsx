@@ -22,10 +22,15 @@ import {
   type LightingMode,
   type ZeroStage,
 } from './engines/observatoryModel';
+import {
+  getRooflineActivityPhase,
+  type RooflineActivityPhaseId,
+} from './engines/rooflineActivityDirector';
 import type { WorkbenchModule } from './components/DeepWorkbench';
 import { TRANSLATIONS, type Locale } from './i18n/translations';
 
 const DeepWorkbench = lazy(() => import('./components/DeepWorkbench'));
+const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const PRESET_SHORT_LABELS: Record<string, { en: string; vi: string }> = {
   'h100-qwen32b': { en: 'H100 · Qwen-32B', vi: 'H100 · Qwen-32B' },
@@ -37,7 +42,9 @@ const PRESET_SHORT_LABELS: Record<string, { en: string; vi: string }> = {
 export function App() {
   const [locale, setLocale] = useState<Locale>('en');
   const [params, setParams] = useState<RooflineParams>(WORKLOAD_PRESETS[1].params);
-  const [attention, setAttention] = useState<AttentionMode>('flash3');
+  const [activityPhase, setActivityPhase] = useState<RooflineActivityPhaseId>('naive-gemm');
+  const [autoCycle, setAutoCycle] = useState<boolean>(true);
+  const [attention, setAttention] = useState<AttentionMode>('naive');
   const [zeroStage, setZeroStage] = useState<ZeroStage>(3);
   const [lighting, setLighting] = useState<LightingMode>('blackwell');
   const [cutaway, setCutaway] = useState<boolean>(false);
@@ -45,6 +52,7 @@ export function App() {
   const [stagePaused, setStagePaused] = useState<boolean>(false);
   const [cameraResetTick, setCameraResetTick] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [docsOpen, setDocsOpen] = useState<boolean>(false);
   const [activeModule, setActiveModule] = useState<WorkbenchModule>('roofline');
 
   const [workbenchReady, setWorkbenchReady] = useState<boolean>(false);
@@ -127,6 +135,32 @@ export function App() {
     setCutaway((prev) => (typeof force === 'boolean' ? force : !prev));
   };
 
+  const handleSelectActivityPhase = (
+    phaseId: RooflineActivityPhaseId,
+    keepAutoCycle = false,
+  ) => {
+    const spec = getRooflineActivityPhase(phaseId);
+    setActivityPhase(spec.id);
+    setAttention(spec.coupledAttention);
+    if (!keepAutoCycle) {
+      setAutoCycle(false);
+    }
+  };
+
+  const handleToggleAutoCycle = () => {
+    setAutoCycle((prev) => !prev);
+  };
+
+  const handleToggleAttentionMode = () => {
+    setAttention((prev) => {
+      const next: AttentionMode = prev === 'flash3' ? 'naive' : 'flash3';
+      setActivityPhase((cur) =>
+        next === 'naive' ? 'naive-gemm' : cur === 'naive-gemm' ? 'sram-tiling' : cur,
+      );
+      return next;
+    });
+  };
+
   const handleJumpToWorkbench = () => {
     setWorkbenchReady(true);
     setCutaway(false);
@@ -156,6 +190,10 @@ export function App() {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (docsOpen) {
+        if (e.key === 'Escape') setDocsOpen(false);
+        return;
+      }
 
       if (e.key >= '1' && e.key <= '5') {
         const nextMod = MOD_ORDER[Number(e.key) - 1];
@@ -178,7 +216,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [docsOpen]);
 
   return (
     <div className="studio-shell">
@@ -234,6 +272,37 @@ export function App() {
               {locale === 'vi' ? 'Bàn Phân Tích ↓' : 'Coupled Workbench ↓'}
             </button>
 
+            <button
+              type="button"
+              data-testid="project-docs-launcher"
+              onClick={() => setDocsOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={docsOpen}
+              className="docs-launcher-pill"
+              title={
+                locale === 'vi'
+                  ? 'Mở hồ sơ tài liệu kỹ thuật 4 chương (tạm dừng WebGL 0% GPU)'
+                  : 'Open 4-chapter Engineering Docs & Tech Dossier (pauses background WebGL)'
+              }
+            >
+              <svg
+                className="docs-launcher-icon"
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" />
+                <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" />
+              </svg>
+              <span>{locale === 'vi' ? 'Tài Liệu' : 'Docs & Tech'}</span>
+            </button>
+
             <a
               className="pill hide-tablet"
               href="https://github.com/tvt987/tensor-roofline-studio"
@@ -282,9 +351,11 @@ export function App() {
             onTogglePagedAttention={() =>
               setParams((p) => ({ ...p, pagedAttention: !p.pagedAttention }))
             }
-            onToggleAttentionMode={() =>
-              setAttention((a) => (a === 'flash3' ? 'naive' : 'flash3'))
-            }
+            onToggleAttentionMode={handleToggleAttentionMode}
+            activityPhase={activityPhase}
+            autoCycle={autoCycle}
+            onSelectActivityPhase={handleSelectActivityPhase}
+            onToggleAutoCycle={handleToggleAutoCycle}
           />
 
           <aside className="hero-control-rail" aria-label="Silicon and Kernel Controls">
@@ -623,6 +694,16 @@ export function App() {
             </div>
           </div>
         </aside>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            open={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            locale={locale}
+          />
+        </Suspense>
       )}
     </div>
   );

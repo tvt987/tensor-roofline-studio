@@ -31,6 +31,11 @@ import {
   type LightingMode,
   type ObservatorySnapshot,
 } from '../engines/observatoryModel';
+import {
+  getRooflineActivityPhase,
+  type RooflineActivityPhaseId,
+} from '../engines/rooflineActivityDirector';
+import { buildLivingRooflineActors } from './livingRooflineActors';
 
 export interface CameraPresetSpec {
   readonly position: readonly [number, number, number];
@@ -67,6 +72,7 @@ export interface ObservatorySyncState {
   readonly lighting: LightingMode;
   readonly cutaway: boolean;
   readonly selectedBlock: number | null;
+  readonly activityPhase?: RooflineActivityPhaseId;
 }
 
 export type ObservatoryPick =
@@ -74,7 +80,9 @@ export type ObservatoryPick =
   | { readonly kind: 'prefill' }
   | { readonly kind: 'decode' }
   | { readonly kind: 'tensor-core' }
-  | { readonly kind: 'hbm' };
+  | { readonly kind: 'hbm' }
+  | { readonly kind: 'engineer' }
+  | { readonly kind: 'console' };
 
 export interface RooflineObservatoryController {
   readonly scene: THREE.Scene;
@@ -595,6 +603,10 @@ export function buildRooflineObservatory(
     scene.add(c);
   }
 
+  // Wave 18 Living World & Interactive Actors (ML Engineer, CUDA Console, Tile Shuttles, Halos & Crown)
+  const livingActors = buildLivingRooflineActors(registry);
+  scene.add(livingActors.group);
+
   // State-driven rebuilders
   let lastCanopyKey = '';
   let currentSnapshot: ObservatorySnapshot | null = null;
@@ -766,15 +778,17 @@ export function buildRooflineObservatory(
     stateAttr.needsUpdate = true;
     blockMat.uniforms.uSelected.value = state.selectedBlock ?? -1;
 
+    const phaseSpec = getRooflineActivityPhase(state.activityPhase ?? 'naive-gemm');
     const flash = snap.attention === 'flash3';
     tileOnFlash = flash;
     flashMat.uniforms.uIntensity.value = flash ? 1.15 : 0.22;
+    flashMat.uniforms.uSpeed.value = flash ? 0.28 + phaseSpec.rig.tileSpeed * 0.45 : 0.14;
     naiveOutTube.visible = !flash;
     naiveBackTube.visible = !flash;
     scoreMatrix.visible = !flash;
-    tileMat.color.set(flash ? '#22f0b0' : '#ff3355');
-    tileMat.emissive.set(flash ? '#22f0b0' : '#ff3355');
-    peMat.uniforms.uRate.value = flash ? 1.0 : 0.35;
+    tileMat.color.set(flash ? phaseSpec.rig.tilePrimaryHex : '#ff3355');
+    tileMat.emissive.set(flash ? phaseSpec.rig.tilePrimaryHex : '#ff3355');
+    peMat.uniforms.uRate.value = Math.max(flash ? 0.85 : 0.3, phaseSpec.rig.smWaveRate);
 
     const zScale = 2.5 / Math.max(1, snap.zeroBaselineGb);
     const col = snap.zeroColumn;
@@ -800,10 +814,11 @@ export function buildRooflineObservatory(
     housingCap.visible = !state.cutaway;
 
     applyLighting(state.lighting);
+    livingActors.syncState(phaseSpec.id, snap, state.lighting);
   };
 
   const tilePos = new THREE.Vector3();
-  const updateFrame = (dt: number, _elapsed: number, paused: boolean) => {
+  const updateFrame = (dt: number, elapsed: number, paused: boolean) => {
     if (!paused) simTime += dt;
     const t = simTime;
     canopyMat.uniforms.uTime.value = t;
@@ -829,9 +844,13 @@ export function buildRooflineObservatory(
       b.group.position.y = baseY + Math.sin(t * 1.6 + (b === prefillBeacon ? 0 : 1.7)) * 0.06;
       b.ring.rotation.z = t * 0.8;
     }
+
+    livingActors.update(dt, elapsed, paused);
   };
 
   const pick = (raycaster: THREE.Raycaster): ObservatoryPick | null => {
+    const actorHit = livingActors.pick(raycaster);
+    if (actorHit) return { kind: actorHit };
     const blockHits = raycaster.intersectObject(blockMesh, false);
     if (blockHits.length > 0 && blockHits[0].instanceId !== undefined) {
       return { kind: 'block', index: blockHits[0].instanceId };
@@ -845,6 +864,7 @@ export function buildRooflineObservatory(
 
   const dispose = () => {
     currentSnapshot = null;
+    livingActors.dispose();
     for (const g of [orbGeo, ringGeo, pillarGeo, segGeo, contactGeo, tickGeo]) g.dispose();
   };
 
