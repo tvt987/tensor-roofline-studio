@@ -39,9 +39,9 @@ Tài liệu này tổng hợp bản đồ năng lực ở cấp độ **Solution
 
 - **Lập Trình Shader GLSL Không Tải Ảnh Ngoài:** Tự viết 5 shader chuyên biệt (`RooflineCanopyVolumetricFieldGLSL`, `HbmPagedBlockGLSL`, `SramTileFlowGLSL`, `SystolicMmaGLSL`, `SectionCutawayGLSL`) đạt hiệu ứng Fresnel, lưới đồng mức log-log, sóng tâm thu và đường viền mặt cắt với chi phí ALU thấp.
 - **Tổng Hợp Vật Liệu PBR & Môi Trường IBL Thủ Tục:** Viết bộ sinh `DataTexture` tuần hoàn có hạt giống xác định (`proceduralPbrFoundry.ts`) cùng 2 hộp ánh sáng studio PMREM (`ObsidianLabPMREM`, `CleanroomFloodPMREM`) giúp ứng dụng không phụ thuộc tài nguyên mạng bên ngoài.
-- **Tối Ưu Vẽ Tập Thể & Toán Học Đường Cong:** Tận dụng `THREE.InstancedMesh` cho 128 trang KV-cache, 256 phần tử xử lý mảng tâm thu và 18 shuttle ma trận trượt dọc đường cong `CatmullRomCurve3`.
-- **Kiến Trúc Living World Xác Định (Deterministic Activity Director):** Tách biệt hoàn toàn máy trạng thái biên đạo thuần túy (`src/engines/rooflineActivityDirector.ts`, kiểm thử đơn vị độc lập) khỏi tầng hoạt hình khớp hóa 3D (`src/scene/livingRooflineActors.ts` với `expLerp`, nội suy tư thế kỹ sư ML và `CanvasTexture` telemetry 512x288).
-- **Kỹ Thuật Camera & Tương Tác Tia Chiếu (Raycasting):** Cài đặt 5 góc máy preset nội suy cubic ease-out, chọn trực tiếp từng đối tượng 3D (`block`, `tensor-core`, `hbm`, `prefill`, `decode`, `engineer`, `console`) và kiểm tra đường nhìn không bị che khuất bằng 5 tia `computeHeroLineOfSight`.
+- **Tối Ưu Vẽ Tập Thể & Toán Học Đường Cong:** Tận dụng `THREE.InstancedMesh` cho 128 trang KV-cache, 256 phần tử xử lý mảng tâm thu, 24 xe trượt bus quang tự hành trượt dọc đường cong `CatmullRomCurve3` và 24 cánh tản nhiệt SRAM/HBM chủ động.
+- **Kiến Trúc Living World Xác Định (Deterministic Activity Director):** Tách biệt hoàn toàn máy trạng thái biên đạo thuần túy (`src/engines/rooflineActivityDirector.ts`, kiểm thử đơn vị độc lập) khỏi tầng hoạt hình khớp hóa robot silicon 3D (`src/scene/livingRooflineActors.ts` với `expLerp`, động học cánh tay Warp-Scheduler khớp kép, tia truyền quang FP8 và `CanvasTexture` telemetry 512x288).
+- **Kỹ Thuật Camera & Tương Tác Tia Chiếu (Raycasting):** Cài đặt 5 góc máy preset nội suy cubic ease-out, chọn trực tiếp từng đối tượng 3D (`block`, `tensor-core`, `hbm`, `prefill`, `decode`, `warp-arm`, `console`) và kiểm tra đường nhìn không bị che khuất bằng 5 tia `computeHeroLineOfSight`.
 
 ---
 

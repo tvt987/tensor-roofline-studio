@@ -6,11 +6,11 @@ export type RooflineActivityPhaseId =
   | 'fp8-tensor'
   | 'ridge-lock';
 
-export type EngineerPoseMode =
-  | 'inspect-stall'
-  | 'point-sram'
-  | 'surge-ridge'
-  | 'verify-crown';
+export type WarpArmMode =
+  | 'stall-scan'
+  | 'tile-transfer'
+  | 'fp8-surge'
+  | 'ridge-lock';
 
 export interface RooflineActorRigTargets {
   readonly tileSpeed: number;
@@ -26,10 +26,12 @@ export interface RooflineActorRigTargets {
   readonly hbmBandwidthPct: number;
   readonly hbmSavingsMultiplier: number;
   readonly sramHitPct: number;
+  readonly coolingFinFlare: number;
+  readonly feedBeamIntensity: number;
   readonly tilePrimaryHex: string;
   readonly tileCoreHex: string;
   readonly crownHex: string;
-  readonly engineerPose: EngineerPoseMode;
+  readonly armMode: WarpArmMode;
 }
 
 export interface RooflineActivityPhaseSpec {
@@ -68,8 +70,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     stepCode: '01',
     labelEn: 'Naive GEMM',
     labelVi: 'Nhân Ma Trận Cơ Bản',
-    summaryEn: 'Heavy HBM traffic clogs the memory wall; amber bottleneck halo pulses as engineer inspects stalls.',
-    summaryVi: 'Lưu lượng HBM dày đặc gây nghẽn tường bộ nhớ; vòng cảnh báo hổ phách nhấp nháy khi kỹ sư kiểm tra stall.',
+    summaryEn: 'HBM3e memory wall stalls warps; amber halo pulses as the Warp-Scheduler Arm scans bus congestion.',
+    summaryVi: 'Tường bộ nhớ HBM3e gây nghẽn; vòng hổ phách nhấp nháy khi cánh tay Warp-Scheduler quét bus.',
     telemetryTagEn: 'HBM WALL · 28% SM OCC',
     telemetryTagVi: 'NGHẼN HBM · 28% SM',
     accentHex: '#f59e0b',
@@ -77,7 +79,7 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     coupledAttention: 'naive',
     rig: {
       tileSpeed: 0.16,
-      tileCountActive: 10,
+      tileCountActive: 12,
       busGlow: 0.42,
       memoryWallPulse: 1.0,
       tilingHaloIntensity: 0.12,
@@ -89,10 +91,12 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
       hbmBandwidthPct: 97,
       hbmSavingsMultiplier: 1.0,
       sramHitPct: 18,
+      coolingFinFlare: 0.18,
+      feedBeamIntensity: 0.12,
       tilePrimaryHex: '#f59e0b',
       tileCoreHex: '#ff4d6d',
       crownHex: '#f59e0b',
-      engineerPose: 'inspect-stall',
+      armMode: 'stall-scan',
     },
   },
   {
@@ -101,8 +105,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     stepCode: '02',
     labelEn: 'SRAM Tiling',
     labelVi: 'Chia Khối SRAM L1',
-    summaryEn: 'Glowing emerald tensor tiles stream cleanly into on-chip SRAM, slashing HBM reads by 8x.',
-    summaryVi: 'Các khối tensor ngọc lục bảo trượt mượt vào SRAM trên chip, giảm 8x lượt đọc HBM.',
+    summaryEn: 'Warp-Scheduler Arm feeds emerald FP8 tiles off the HBM3e rail while optical shuttles fill SRAM (-8x IO).',
+    summaryVi: 'Cánh tay Warp-Scheduler gắp khối FP8 từ thanh HBM3e cùng xe trượt quang nạp SRAM (giảm 8x IO).',
     telemetryTagEn: 'SRAM -8x HBM · 84% SM',
     telemetryTagVi: 'SRAM -8x HBM · 84% SM',
     accentHex: '#19e3a1',
@@ -110,8 +114,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     coupledAttention: 'flash3',
     rig: {
       tileSpeed: 0.56,
-      tileCountActive: 16,
-      busGlow: 0.92,
+      tileCountActive: 20,
+      busGlow: 0.94,
       memoryWallPulse: 0.14,
       tilingHaloIntensity: 1.0,
       ridgeCrownIntensity: 0.72,
@@ -122,10 +126,12 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
       hbmBandwidthPct: 36,
       hbmSavingsMultiplier: 8.0,
       sramHitPct: 94,
+      coolingFinFlare: 0.62,
+      feedBeamIntensity: 0.88,
       tilePrimaryHex: '#19e3a1',
       tileCoreHex: '#fde047',
       crownHex: '#19e3a1',
-      engineerPose: 'point-sram',
+      armMode: 'tile-transfer',
     },
   },
   {
@@ -134,8 +140,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     stepCode: '03',
     labelEn: 'FP8 Tensor',
     labelVi: 'Tăng Tốc Tensor Core FP8',
-    summaryEn: 'High-speed cyan-gold matrix blocks surge up the roofline ridge hitting peak Tensor Core TFLOPS.',
-    summaryVi: 'Các khối ma trận lam-vàng tốc độ cao bứt phá lên sống Roofline đạt đỉnh TFLOPS Tensor Core.',
+    summaryEn: 'Matrix Arm & cyan-gold HBM3e shuttles surge up the plateau as SRAM cooling fins flare at 95% peak.',
+    summaryVi: 'Cánh tay ma trận và xe trượt HBM3e lam-vàng bứt phá đỉnh Compute khi cánh tản nhiệt mở ở 95%.',
     telemetryTagEn: 'FP8 MMA · 95% PEAK',
     telemetryTagVi: 'FP8 MMA · 95% ĐỈNH',
     accentHex: '#22d3ee',
@@ -143,8 +149,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     coupledAttention: 'flash3',
     rig: {
       tileSpeed: 0.92,
-      tileCountActive: 18,
-      busGlow: 1.2,
+      tileCountActive: 24,
+      busGlow: 1.22,
       memoryWallPulse: 0.0,
       tilingHaloIntensity: 0.92,
       ridgeCrownIntensity: 1.05,
@@ -155,10 +161,12 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
       hbmBandwidthPct: 54,
       hbmSavingsMultiplier: 8.6,
       sramHitPct: 96,
+      coolingFinFlare: 0.95,
+      feedBeamIntensity: 1.35,
       tilePrimaryHex: '#22d3ee',
       tileCoreHex: '#f5c542',
       crownHex: '#22d3ee',
-      engineerPose: 'surge-ridge',
+      armMode: 'fp8-surge',
     },
   },
   {
@@ -167,8 +175,8 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     stepCode: '04',
     labelEn: 'Ridge Lock',
     labelVi: 'Đạt Đỉnh Hiệu Năng GPU',
-    summaryEn: 'Emerald peak-efficiency verification crown illuminates the Roofline observatory and CUDA console.',
-    summaryVi: 'Vương miện xác thực hiệu suất cực đại màu ngọc lục bảo thắp sáng đài Roofline và bảng CUDA.',
+    summaryEn: 'Emerald verification crown locks 98% MFU as the Warp-Scheduler Arm & CUDA Monolith hold peak throughput.',
+    summaryVi: 'Vương miện ngọc lục bảo khóa đỉnh 98% MFU khi cánh tay Warp-Scheduler và trụ CUDA ổn định tải.',
     telemetryTagEn: 'RIDGE LOCK · 98% MFU',
     telemetryTagVi: 'KHÓA ĐỈNH · 98% MFU',
     accentHex: '#10b981',
@@ -176,7 +184,7 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
     coupledAttention: 'flash3',
     rig: {
       tileSpeed: 0.78,
-      tileCountActive: 18,
+      tileCountActive: 24,
       busGlow: 1.32,
       memoryWallPulse: 0.0,
       tilingHaloIntensity: 1.0,
@@ -188,10 +196,12 @@ export const ROOFLINE_ACTIVITY_PHASES: readonly RooflineActivityPhaseSpec[] = [
       hbmBandwidthPct: 62,
       hbmSavingsMultiplier: 9.2,
       sramHitPct: 98,
+      coolingFinFlare: 0.82,
+      feedBeamIntensity: 1.18,
       tilePrimaryHex: '#10b981',
       tileCoreHex: '#fbbf24',
       crownHex: '#10b981',
-      engineerPose: 'verify-crown',
+      armMode: 'ridge-lock',
     },
   },
 ] as const;

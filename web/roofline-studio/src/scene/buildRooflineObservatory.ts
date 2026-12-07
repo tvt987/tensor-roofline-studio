@@ -81,7 +81,7 @@ export type ObservatoryPick =
   | { readonly kind: 'decode' }
   | { readonly kind: 'tensor-core' }
   | { readonly kind: 'hbm' }
-  | { readonly kind: 'engineer' }
+  | { readonly kind: 'warp-arm' }
   | { readonly kind: 'console' };
 
 export interface RooflineObservatoryController {
@@ -603,7 +603,7 @@ export function buildRooflineObservatory(
     scene.add(c);
   }
 
-  // Wave 18 Living World & Interactive Actors (ML Engineer, CUDA Console, Tile Shuttles, Halos & Crown)
+  // Wave 21C Context-Authentic Silicon-Compute Robotics (Warp-Scheduler Matrix Arm, CUDA Monolith, HBM3e Optical Shuttles, SRAM Cooling Fins)
   const livingActors = buildLivingRooflineActors(registry);
   scene.add(livingActors.group);
 

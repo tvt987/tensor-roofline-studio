@@ -25,7 +25,7 @@ Bấm vào cụm nút trên góc trên bên trái sân khấu để camera bay m
 
 | Nút Camera (EN / VI) | ID Preset | Góc quan sát chuyên dụng |
 | :--- | :--- | :--- |
-| `Ridge 3D` / `Đỉnh 3D` | `hero` | Toàn cảnh đài Roofline 3D, tháp HBM3e, ma trận KV, SM và kỹ sư ML |
+| `Ridge 3D` / `Đỉnh 3D` | `hero` | Toàn cảnh đài Roofline 3D, tháp HBM3e, ma trận KV, SM, cánh tay Warp-Scheduler và xe trượt bus quang |
 | `HBM Blocks` / `Khối HBM` | `hbm-macro` | Cận cảnh 128 khối trang vật lý KV-cache 16-token trong hố HBM |
 | `Prefill/Decode` | `prefill-decode` | Trực diện vòm Roofline so sánh đèn hiệu Prefill (đồng) và Decode (ngọc) |
 | `Top-Down` / `Mặt bằng` | `top-down` | Chiếu bằng từ trên xuống toàn bộ bố cục silicon và các tuyến bus dữ liệu |
@@ -45,7 +45,7 @@ Bấm vào cụm nút trên góc trên bên trái sân khấu để camera bay m
   - **Nhấp vào cụm SM Tensor Core:** Mở/đóng ngay chế độ mặt cắt `Cutaway` để soi mảng tâm thu MMA `16x16`.
   - **Nhấp vào tháp HBM3e:** Chuyển đổi nhanh giữa `FlashAttention-3` và `Naive N^2`.
   - **Nhấp vào đèn hiệu Prefill / Decode:** Bay camera vào góc `Prefill/Decode`.
-  - **Nhấp vào Kỹ sư ML 3D hoặc Bảng điều khiển CUDA:** Chuyển sang pha hồ sơ nhân GPU kế tiếp trong chuỗi Living World.
+  - **Nhấp vào Cánh tay Warp-Scheduler 3D hoặc Trụ hồ sơ CUDA:** Chuyển sang pha hồ sơ nhân GPU kế tiếp trong chuỗi Living World.
 
 ---
 
@@ -53,12 +53,12 @@ Bấm vào cụm nút trên góc trên bên trái sân khấu để camera bay m
 
 Ở góc dưới bên trái sân khấu là thanh **`GPU KERNEL LIVING PROFILING`** (`living-profiling-bar`) điều khiển 4 pha tối ưu hóa nhân GPU theo chu kỳ `7.5 giây/pha` (có thể bật/tắt `Auto-Cycle` hoặc bấm chọn thủ công từng pha):
 
-| Pha | Mã | Tên Pha (EN / VI) | Trạng thái Attention | SM Occ / SRAM Hit / HBM Load | Hiệu ứng 3D & Tư thế Kỹ sư ML |
+| Pha | Mã | Tên Pha (EN / VI) | Trạng thái Attention | SM Occ / SRAM Hit / HBM Load | Hiệu ứng 3D & Động Học Silicon |
 | :---: | :---: | :--- | :---: | :---: | :--- |
-| **01** | `naive-gemm` | Naive GEMM / Nhân Ma Trận Cơ Bản | `naive` | `28%` / `18%` / `97%` | Vòng cảnh báo tường bộ nhớ màu hổ phách nhấp nháy mạnh, shuttle chạy chậm, kỹ sư cúi kiểm tra stall (`inspect-stall`) |
-| **02** | `sram-tiling` | SRAM Tiling / Chia Khối SRAM L1 | `flash3` | `84%` / `94%` / `36%` | Vòng chia khối SRAM ngọc lục bảo phát sáng, giảm `8.0x` IO HBM, kỹ sư chỉ tay vào tuyến SRAM (`point-sram`) |
-| **03** | `fp8-tensor` | FP8 Tensor / Tăng Tốc Tensor Core FP8 | `flash3` | `95%` / `96%` / `54%` | 18 shuttle lam-vàng bứt phá tốc độ cao lên sống Roofline (`8.6x` IO cut), kỹ sư dẫn nhịp (`surge-ridge`) |
-| **04** | `ridge-lock` | Ridge Lock / Đạt Đỉnh Hiệu Năng GPU | `flash3` | `98%` / `98%` / `62%` | Vương miện xác thực màu ngọc sáng rực tại đỉnh Roofline (`9.2x` IO cut, `98% MFU`), kỹ sư xác nhận (`verify-crown`) |
+| **01** | `naive-gemm` | Naive GEMM / Nhân Ma Trận Cơ Bản | `naive` | `28%` / `18%` / `97%` | Vòng cảnh báo tường bộ nhớ màu hổ phách nhấp nháy mạnh, xe trượt chạy chậm, cánh tay Warp-Scheduler quét stall trên thanh HBM (`stall-scan`) |
+| **02** | `sram-tiling` | SRAM Tiling / Chia Khối SRAM L1 | `flash3` | `84%` / `94%` / `36%` | Vòng chia khối SRAM ngọc lục bảo phát sáng, giảm `8.0x` IO HBM, cánh tay gắp khối FP8 truyền tia quang lên đỉnh Compute (`tile-transfer`) |
+| **03** | `fp8-tensor` | FP8 Tensor / Tăng Tốc Tensor Core FP8 | `flash3` | `95%` / `96%` / `54%` | 24 xe trượt lam-vàng bứt phá lên sống Roofline (`8.6x` IO cut), cánh tản nhiệt SRAM mở rộng cực đại, cánh tay bơm warp tốc độ cao (`fp8-surge`) |
+| **04** | `ridge-lock` | Ridge Lock / Đạt Đỉnh Hiệu Năng GPU | `flash3` | `98%` / `98%` / `62%` | Vương miện xác thực màu ngọc sáng rực tại đỉnh Roofline (`9.2x` IO cut, `98% MFU`), cánh tay giữ khóa đỉnh ổn định (`ridge-lock`) |
 
 ---
 

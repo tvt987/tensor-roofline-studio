@@ -1,7 +1,7 @@
 import type { RooflineActivityPhaseId } from './rooflineActivityDirector';
 
 export type RooflineTourStopId =
-  | 'architect-console'
+  | 'warp-scheduler-arm'
   | 'hbm-memory-wall'
   | 'tensor-ridge-peak'
   | 'observatory-overview';
@@ -35,15 +35,15 @@ export interface RooflineTourStopSpec {
 
 export const ROOFLINE_GUIDED_TOUR_STOPS: readonly RooflineTourStopSpec[] = [
   {
-    id: 'architect-console',
+    id: 'warp-scheduler-arm',
     index: 0,
     code: '01',
-    titleEn: 'CUDA Kernel Architect & Profiler Console',
-    titleVi: 'Kiến Trúc Sư CUDA & Bảng Hồ Sơ',
-    captionEn: 'Live SM occupancy & SRAM tiling telemetry profiled beside the Blackwell die.',
-    captionVi: 'Kỹ sư hệ thống ML phân tích độ phủ SM và chia khối SRAM ngay bên đài GPU.',
-    position: [2.6, 3.8, 9.15],
-    target: [1.55, 1.85, 1.15],
+    titleEn: 'Warp-Scheduler Matrix Arm & Profiler Console',
+    titleVi: 'Cánh Tay Warp-Scheduler & Trụ Hồ Sơ CUDA',
+    captionEn: 'Dual-joint Blackwell arm feeding FP8 tiles off HBM3e.',
+    captionVi: 'Cánh tay Blackwell khớp kép gắp khối FP8 từ HBM3e.',
+    position: [3.15, 3.85, 9.35],
+    target: [2.3, 2.05, 1.3],
     coupledPhase: 'sram-tiling',
     transitionSec: 0.95,
     dwellSec: 5.4,
@@ -52,10 +52,10 @@ export const ROOFLINE_GUIDED_TOUR_STOPS: readonly RooflineTourStopSpec[] = [
     id: 'hbm-memory-wall',
     index: 1,
     code: '02',
-    titleEn: 'HBM3e Memory-Wall Slope & Tile Bus',
-    titleVi: 'Tường Bộ Nhớ HBM3e & Bus Khối Tensor',
-    captionEn: '8-high HBM3e stack, 128-page KV matrix, and golden tile lanes feeding L2 cache.',
-    captionVi: 'Ngăn xếp HBM3e 8 tầng, ma trận 128 trang KV và tuyến bus vàng cấp L2.',
+    titleEn: 'HBM3e Memory-Wall Slope & Optical Tile Bus',
+    titleVi: 'Tường Bộ Nhớ HBM3e & Bus Khối Quang Học',
+    captionEn: '8-high HBM3e stack, 128-page KV & optical shuttles.',
+    captionVi: 'HBM3e 8 tầng, 128 trang KV & xe trượt quang tự hành.',
     position: [-6.8, 5.15, 6.4],
     target: [-3.7, 1.4, -0.8],
     coupledPhase: 'naive-gemm',
@@ -66,10 +66,10 @@ export const ROOFLINE_GUIDED_TOUR_STOPS: readonly RooflineTourStopSpec[] = [
     id: 'tensor-ridge-peak',
     index: 2,
     code: '03',
-    titleEn: 'Tensor Core Ridge & FP8 Peak Zone',
-    titleVi: 'Sống Tensor Core & Vùng Đỉnh FP8',
-    captionEn: '16x16 systolic MMA array driving FP8/NVFP4 warps up the copper compute ridge.',
-    captionVi: 'Mảng tâm thu 16x16 MMA đẩy warp FP8/NVFP4 bứt phá lên sống Compute.',
+    titleEn: 'Tensor Core Ridge & SRAM Cooling Actuators',
+    titleVi: 'Sống Tensor Core & Cánh Tản Nhiệt SRAM',
+    captionEn: '16x16 systolic MMA, active cooling fins & FP8 surge.',
+    captionVi: 'Mảng MMA 16x16, cánh tản nhiệt & xung warp FP8.',
     position: [7.6, 5.3, 6.8],
     target: [2.5, 2.25, -0.7],
     coupledPhase: 'fp8-tensor',
@@ -82,8 +82,8 @@ export const ROOFLINE_GUIDED_TOUR_STOPS: readonly RooflineTourStopSpec[] = [
     code: '04',
     titleEn: 'Full Roofline Observatory Overview',
     titleVi: 'Toàn Cảnh Đài Quan Sát Roofline',
-    captionEn: 'Complete log-log roofline mountain crowned at peak compute-bound efficiency.',
-    captionVi: 'Toàn cảnh dãy núi Roofline log-log khóa đỉnh hiệu suất tính toán cực đại.',
+    captionEn: 'Log-log roofline mountain locked at peak efficiency.',
+    captionVi: 'Núi Roofline log-log khóa đỉnh hiệu suất Compute.',
     position: [2.1, 8.6, 14.0],
     target: [0.1, 2.3, -1.6],
     coupledPhase: 'ridge-lock',

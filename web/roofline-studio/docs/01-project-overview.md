@@ -74,9 +74,9 @@ Mọi thông số dưới đây được đồng bộ 1:1 giữa `services/roofl
 
 Hệ thống `src/scene/livingRooflineActors.ts` kết hợp bộ điều phối trạng thái `src/engines/rooflineActivityDirector.ts` biến đài quan sát phần cứng thành phòng thí nghiệm GPU sống động ở 60 FPS với **0 PointLights**:
 
-- **Kỹ Sư Hệ Thống ML 3D (ML Performance Systems Engineer):** Nhân vật 3D tạo hình hoàn chỉnh (áo khoác slate, huy hiệu chip GPU ngọc lục bảo-vàng đồng, kính gọng xanh cobalt, chuyển động thở, chớp mắt và 4 tư thế khớp hóa `inspect-stall`, `point-sram`, `surge-ridge`, `verify-crown`).
-- **Bảng Điều Khiển CUDA // HBM3e Trực Tiếp (`CanvasTexture` 512x288):** Vẽ thời gian thực đồ thị Roofline thu nhỏ, điểm vận hành đang di chuyển, 3 thanh đo `SM TENSOR OCC`, `L1 SRAM HIT`, `HBM3e BUS LOAD` cùng hệ số tiết kiệm IO HBM.
-- **18 Khối Vận Chuyển Ma Trận GEMM (`InstancedMesh`):** 12 shuttle di chuyển dọc hai đường bus vàng đồng cong `CatmullRomCurve3` từ tháp HBM3e qua L2 sang cụm SM Tensor Core, và 6 shuttle bứt phá theo đường cung lên đỉnh Roofline.
+- **Cánh Tay Ma Trận Warp-Scheduler Khớp Kép (Articulated Warp-Scheduler Matrix-Tile Assembler Arm):** Cánh tay robot silicon đen obsidian phối vàng đồng Blackwell gắn cạnh trụ đo CUDA, sở hữu khớp xoay phương vị, cần nâng đôi có ống dẫn quang trung tâm, khớp khuỷu servo kép và ngàm gắp điện từ lấy trực tiếp khối ma trận FP8 ngọc lục bảo từ thanh bus HBM3e cấp thẳng lên đỉnh Compute qua 4 chế độ (`stall-scan`, `tile-transfer`, `fp8-surge`, `ridge-lock`).
+- **Trụ Hồ Sơ CUDA // Warp Scheduler Trực Tiếp (`CanvasTexture` 512x288):** Vẽ thời gian thực đồ thị Roofline thu nhỏ, điểm vận hành đang di chuyển, 3 thanh đo `SM TENSOR OCC`, `L1 SRAM HIT`, `HBM3e BUS LOAD` cùng hệ số tiết kiệm IO HBM.
+- **24 Xe Trượt Bus Quang HBM3e Tự Hành & 24 Cánh Tản Nhiệt SRAM Chủ Động (`InstancedMesh`):** 12 xe trượt chạy dọc hai thanh bus vàng HBM3e-L2-SM, 6 xe trượt bus quang chạy dọc dốc băng thông HBM qua trạm gắp vào vòng chia khối SRAM ngọc lục bảo, 6 xe bứt phá lên đỉnh Roofline; song hành cùng 16 cánh tản nhiệt vi kênh quanh cụm SM và 8 cánh tản nhiệt dọc tháp HBM3e tự động mở góc theo mức tải Tensor Core.
 - **Hệ Thống Vòng Tín Hiệu Vật Lý:** Vòng cảnh báo nghẽn tường bộ nhớ màu hổ phách (Memory-Wall Halo) ở pha Naive GEMM, vòng chia khối L1 SRAM màu ngọc lục bảo (FlashAttention Tiling Halo) và vương miện xác thực hiệu suất cực đại (`Ridge Lock Crown`) đạt `98% MFU`.
 
 ---

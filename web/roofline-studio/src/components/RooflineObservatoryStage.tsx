@@ -427,7 +427,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
         onToggleAttentionRef.current();
       } else if (hit.kind === 'prefill' || hit.kind === 'decode') {
         flyToPreset('prefill-decode');
-      } else if (hit.kind === 'console' || hit.kind === 'engineer') {
+      } else if (hit.kind === 'console' || hit.kind === 'warp-arm') {
         const nextPhase = nextRooflineActivityPhaseId(activityPhaseRef.current);
         onSelectActivityPhaseRef.current(nextPhase, false);
       }
@@ -574,9 +574,9 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   const activeCallout = useMemo(() => {
     const pick = hoveredPick ?? (selectedBlock !== null ? { kind: 'block' as const, index: selectedBlock } : null);
     if (!pick) return null;
-    if (pick.kind === 'engineer') {
+    if (pick.kind === 'warp-arm') {
       return {
-        badge: locale === 'vi' ? 'KỸ SƯ HỆ THỐNG ML' : 'ML SYSTEMS ENGINEER',
+        badge: locale === 'vi' ? 'CÁNH TAY WARP-SCHEDULER FP8' : 'WARP-SCHEDULER MATRIX ARM',
         title:
           locale === 'vi'
             ? `Pha ${activePhaseSpec.stepCode}: ${activePhaseSpec.labelVi}`
@@ -587,11 +587,11 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     }
     if (pick.kind === 'console') {
       return {
-        badge: 'CUDA // HBM3e ROOFLINE CONSOLE',
+        badge: 'BLACKWELL // CUDA TELEMETRY MONOLITH',
         title:
           locale === 'vi'
             ? 'Nhấp để chuyển pha hồ sơ nhân GPU kế tiếp'
-            : 'Click console to step to next GPU kernel phase',
+            : 'Click monolith to step to next GPU kernel phase',
         metrics: `${activePhaseSpec.telemetryTagEn} · ${snapshot.gpuLabel} ${snapshot.peakTflops.toLocaleString()} TF`,
         accent: activePhaseSpec.accentHex,
       };

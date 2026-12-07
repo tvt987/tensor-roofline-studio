@@ -150,12 +150,17 @@ describe('Wave 19G — Zero-Lag Hardening, Guided Tour & Procedural Web Audio Fo
 
   it('validates 4-Stop Guided Tour C2 smoothstep math, spherical interpolation, cycling, and manual cancel', () => {
     expect(ROOFLINE_GUIDED_TOUR_STOPS).toHaveLength(4);
+    expect(ROOFLINE_GUIDED_TOUR_STOPS[0].id).toBe('warp-scheduler-arm');
+    expect(ROOFLINE_GUIDED_TOUR_STOPS[0].titleEn).toBe('Warp-Scheduler Matrix Arm & Profiler Console');
     const emojiRe = /\p{Extended_Pictographic}/u;
+    const humanActorRe = /CUDA Kernel Architect|Kiến Trúc Sư CUDA|Kỹ sư hệ thống ML|ML Systems Engineer/i;
     for (const stop of ROOFLINE_GUIDED_TOUR_STOPS) {
       expect(stop.titleEn.length).toBeGreaterThan(8);
       expect(stop.titleVi.length).toBeGreaterThan(8);
       expect(stop.titleVi).not.toBe(stop.titleEn);
-      expect(emojiRe.test(stop.titleEn + stop.titleVi + stop.captionEn + stop.captionVi)).toBe(false);
+      const joined = stop.titleEn + stop.titleVi + stop.captionEn + stop.captionVi;
+      expect(emojiRe.test(joined)).toBe(false);
+      expect(humanActorRe.test(joined)).toBe(false);
     }
 
     // C2 smoothstep boundary & symmetry checks

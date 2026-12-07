@@ -119,16 +119,42 @@ describe('Roofline Living World Activity Director', () => {
     expect(p4.rig.ridgeCrownIntensity).toBeGreaterThan(p1.rig.ridgeCrownIntensity);
     expect(p4.rig.ridgeCrownElevation).toBe(1.0);
     expect(p3.rig.tileSpeed).toBeGreaterThan(p2.rig.tileSpeed);
+
+    // Non-human silicon-compute robotics: arm modes, cooling-fin flare & optical feed beam
+    expect(ROOFLINE_ACTIVITY_PHASES.map((p) => p.rig.armMode)).toEqual([
+      'stall-scan',
+      'tile-transfer',
+      'fp8-surge',
+      'ridge-lock',
+    ]);
+    expect(p3.rig.coolingFinFlare).toBeGreaterThan(p1.rig.coolingFinFlare);
+    expect(p2.rig.feedBeamIntensity).toBeGreaterThan(p1.rig.feedBeamIntensity);
+    expect(p3.rig.feedBeamIntensity).toBeGreaterThan(p2.rig.feedBeamIntensity);
   });
 
-  it('enforces Zero PointLights & Open-Face Back-Tilted Hair invariants in livingRooflineActors.ts', () => {
+  it('enforces Zero PointLights & Wave 21C Context-Authentic Non-Human Silicon Robotics invariants in livingRooflineActors.ts', () => {
     const actorSrc = fs.readFileSync(
       path.join(SRC_ROOT, 'scene', 'livingRooflineActors.ts'),
       'utf-8',
     );
     expect(actorSrc).not.toMatch(/new\s+THREE\.PointLight\b/);
     expect(actorSrc).not.toMatch(/new\s+THREE\.SpotLight\b/);
-    expect(actorSrc).toContain('Math.PI * 0.46');
-    expect(actorSrc).toContain('hairDome.rotation.x = -0.58');
+
+    // Zero cartoon human figure remnants
+    for (const forbidden of ['engineerRoot', 'hairDome', 'glassesGroup', 'smileArc', 'skinMat']) {
+      expect(actorSrc).not.toContain(forbidden);
+    }
+
+    // Articulated Warp-Scheduler Matrix Arm + HBM3e Optical-Bus Shuttles + SRAM Cooling-Fin Actuators
+    expect(actorSrc).toContain('WarpSchedulerMatrixArm');
+    expect(actorSrc).toContain('azimuthPivot');
+    expect(actorSrc).toContain('shoulderPivot');
+    expect(actorSrc).toContain('elbowPivot');
+    expect(actorSrc).toContain('wristPivot');
+    expect(actorSrc).toContain('armFeedBeam');
+    expect(actorSrc).toContain('hbmRampCurve');
+    expect(actorSrc).toContain('shuttleChassisMesh');
+    expect(actorSrc).toContain('sramFinBodyMesh');
+    expect(actorSrc).toContain('updateCoolingFins');
   });
 });
