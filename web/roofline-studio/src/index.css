@@ -312,6 +312,16 @@ input {
   white-space: nowrap;
 }
 
+.stage-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.stage-pill-svg {
+  flex-shrink: 0;
+}
+
 .stage-hud-telemetry {
   margin-left: auto;
   display: flex;
@@ -536,6 +546,72 @@ input {
   height: 8px;
   border-radius: 2px;
   flex-shrink: 0;
+}
+
+.stage-tour-banner {
+  position: absolute;
+  bottom: 44px;
+  right: 10px;
+  z-index: 12;
+  width: min(332px, calc(100% - 20px));
+  padding: 7px 10px;
+  border: 1px solid var(--cyan);
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stage-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.stage-tour-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+.stage-tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.stage-tour-dot-btn {
+  appearance: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stage-tour-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-tour-caption {
+  font-size: 9.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stage-zoom-bar {
@@ -1286,6 +1362,12 @@ input[type="range"] {
   }
   .sub-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .stage-tour-banner {
+    display: none !important;
   }
 }
 

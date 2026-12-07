@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { DisposableRegistry } from './proceduralPbrFoundry';
+import {
+  createLazyBloomComposer,
+  shouldEnableLazyBloom,
+  type LazyBloomComposerHandle,
+} from './lazyPostProcessing';
 
 export type RenderTier = 'high-gpu' | 'balanced-swiftshader';
 export type StageRenderMode = 'threejs' | 'webgl2-hybrid' | 'canvas2d-gpu';
@@ -76,7 +81,7 @@ export function detectRenderTier(
       rendererString,
       vendorString,
       maxDpr: 1.0, // Rule 9: sharp 1.0 DPR on SwiftShader
-      shadowMapSize: 512, // Squad 11F Section 0: 512px PCFShadowMap SW
+      shadowMapSize: 512, // Wave 19G: 512px BasicShadowMap on SwiftShader
       minFrameIntervalMs: 145, // Rule 9 & 11: clean 145ms yield
       shadowAutoUpdate: false,
     };
@@ -87,7 +92,7 @@ export function detectRenderTier(
     rendererString,
     vendorString,
     maxDpr: 2,
-    shadowMapSize: 2048,
+    shadowMapSize: 1024, // Wave 19G: clamped <= 1024px for zero shadow fill-rate stutter
     minFrameIntervalMs: 0,
     shadowAutoUpdate: true,
   };
@@ -368,12 +373,18 @@ export class StudioStageRuntime {
   private isDisposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
-  // Wave 15 v2: Real-GPU Adaptive Smoothness
+  // Wave 15 v2 + Wave 19G: Real-GPU Adaptive Smoothness & Lazy Discrete-Only Bloom
   private hwDprScale = 1.0;
   private isModalPaused = false;
   private resizeRafId: number | null = null;
   private scrollingUntilMs = 0;
   private hwSlowStreak = 0;
+  private postProcessor: LazyBloomComposerHandle | null = null;
+  private bloomInitRequested = false;
+  private bloomDisabledByQualityStepDown = false;
+  private currentWidth = 1024;
+  private currentHeight = 640;
+  private currentEffectiveDpr = 1.0;
 
   public constructor(options: StudioStageRuntimeOptions) {
     this.container = options.container;
@@ -410,7 +421,7 @@ export class StudioStageRuntime {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type =
-      this.activeTier === 'high-gpu' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      this.activeTier === 'high-gpu' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     this.renderer.shadowMap.autoUpdate = this.activeTier === 'high-gpu';
     this.renderer.shadowMap.needsUpdate = true;
 
@@ -429,7 +440,39 @@ export class StudioStageRuntime {
   public setScene(next: THREE.Scene): void {
     if (this.isDisposed) return;
     this.scene = next;
+    this.postProcessor?.setScene(next);
     this.invalidateShadows();
+    this.maybeInitLazyBloom();
+  }
+
+  private maybeInitLazyBloom(): void {
+    if (
+      this.isDisposed ||
+      this.bloomInitRequested ||
+      this.bloomDisabledByQualityStepDown ||
+      !shouldEnableLazyBloom(this.activeTier, this.tierProfile.rendererString)
+    ) {
+      return;
+    }
+    this.bloomInitRequested = true;
+    void createLazyBloomComposer({
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      width: this.currentWidth,
+      height: this.currentHeight,
+      dpr: this.currentEffectiveDpr,
+      isCancelled: () => this.isDisposed || this.bloomDisabledByQualityStepDown,
+    }).then((handle) => {
+      if (!handle) return;
+      if (this.isDisposed || this.bloomDisabledByQualityStepDown) {
+        handle.dispose();
+        return;
+      }
+      this.postProcessor = handle;
+      this.postProcessor.setScene(this.scene);
+      this.postProcessor.resize(this.currentWidth, this.currentHeight, this.currentEffectiveDpr);
+    });
   }
 
   public get renderTier(): RenderTier {
@@ -456,9 +499,13 @@ export class StudioStageRuntime {
       this.activeTier === 'high-gpu'
         ? Math.max(0.85, Math.min(dpr, this.isIntegratedHardwareGpu() ? 1.25 : 1.5) * this.hwDprScale)
         : dpr;
+    this.currentWidth = width;
+    this.currentHeight = height;
+    this.currentEffectiveDpr = effectiveDpr;
     this.renderer.setPixelRatio(effectiveDpr);
     // Squad 11F Section 0: setSize(w, h, false) preserves responsive CSS 100% fill
     this.renderer.setSize(width, height, false);
+    this.postProcessor?.resize(width, height, effectiveDpr);
     this.invalidateShadows();
 
     this.camera.aspect = width / height;
@@ -508,7 +555,7 @@ export class StudioStageRuntime {
   }
 
   private isIntegratedHardwareGpu(): boolean {
-    return /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i.test(
+    return /intel|uhd|iris|radeon(?:\(tm\))?\s+(?:graphics|vega)|vega\s+\d|mali|adreno|powervr/i.test(
       this.tierProfile.rendererString || '',
     );
   }
@@ -525,10 +572,10 @@ export class StudioStageRuntime {
   private stepDownHardwareQuality(): void {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    const selfAny = this as unknown as { postProcessor?: { dispose(): void } | null };
-    if (selfAny.postProcessor) {
-      selfAny.postProcessor.dispose();
-      selfAny.postProcessor = null;
+    this.bloomDisabledByQualityStepDown = true;
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
       return;
     }
     const nextScale = this.hwDprScale > 0.86 ? 0.85 : this.hwDprScale > 0.73 ? 0.72 : this.hwDprScale;
@@ -658,7 +705,11 @@ export class StudioStageRuntime {
     const wasShadowRebake =
       this.activeTier === 'balanced-swiftshader' && this.renderer.shadowMap.needsUpdate;
     const t0 = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    if (this.postProcessor) {
+      this.postProcessor.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     const cpuWorkMs = Math.max(0.4, performance.now() - t0);
 
     // WebGL2 fenceSync insertion on SwiftShader
@@ -728,6 +779,11 @@ export class StudioStageRuntime {
     this.resizeObserver = null;
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
+
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
+    }
 
     this.registry.disposeAll();
 

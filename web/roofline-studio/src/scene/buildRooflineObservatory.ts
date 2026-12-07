@@ -160,7 +160,7 @@ export function buildRooflineObservatory(
   const key = new THREE.DirectionalLight(0xffd6a8, 1.7);
   key.position.set(9, 16, 11);
   key.castShadow = true;
-  const shadowSize = tier === 'high-gpu' ? 2048 : 512;
+  const shadowSize = tier === 'high-gpu' ? 1024 : 512;
   key.shadow.mapSize.set(shadowSize, shadowSize);
   key.shadow.camera.left = -13;
   key.shadow.camera.right = 13;

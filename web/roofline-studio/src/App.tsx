@@ -1,5 +1,12 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { RooflineObservatoryStage } from './components/RooflineObservatoryStage';
+import React, {
+  lazy,
+  startTransition,
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { SiliconSkeleton } from './components/SiliconSkeleton';
 import {
   computeDisaggregatedCluster,
@@ -29,6 +36,7 @@ import {
 import type { WorkbenchModule } from './components/DeepWorkbench';
 import { TRANSLATIONS, type Locale } from './i18n/translations';
 
+const RooflineObservatoryStage = lazy(() => import('./components/RooflineObservatoryStage'));
 const DeepWorkbench = lazy(() => import('./components/DeepWorkbench'));
 const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
@@ -71,30 +79,54 @@ export function App() {
   const [serviceCv, setServiceCv] = useState<number>(0.85);
 
   const t = TRANSLATIONS[locale];
-  const analysis = useMemo(() => computeRooflineAnalysis(params), [params]);
 
-  const snapshot = useMemo(
-    () => computeObservatorySnapshot({ params, attention, zeroStage }),
-    [params, attention, zeroStage],
+  // Wave 19G: Defer heavy GEMM/FlashAttention/Roofline/QueueSLA recomputations for <16ms INP
+  const deferredParams = useDeferredValue(params);
+  const deferredAttention = useDeferredValue(attention);
+  const deferredZeroStage = useDeferredValue(zeroStage);
+  const deferredTotalClusterGpus = useDeferredValue(totalClusterGpus);
+  const deferredPrefillGpus = useDeferredValue(prefillGpus);
+  const deferredInterconnect = useDeferredValue(interconnect);
+  const deferredArrivalRps = useDeferredValue(arrivalRps);
+  const deferredTtftSlaMs = useDeferredValue(ttftSlaMs);
+  const deferredTpotSlaMs = useDeferredValue(tpotSlaMs);
+  const deferredServiceCv = useDeferredValue(serviceCv);
+
+  const analysis = useMemo(
+    () => computeRooflineAnalysis(deferredParams),
+    [deferredParams],
   );
 
-  const safePrefillGpus = Math.max(1, Math.min(totalClusterGpus - 1, prefillGpus));
+  const snapshot = useMemo(
+    () =>
+      computeObservatorySnapshot({
+        params: deferredParams,
+        attention: deferredAttention,
+        zeroStage: deferredZeroStage,
+      }),
+    [deferredParams, deferredAttention, deferredZeroStage],
+  );
+
+  const safePrefillGpus = Math.max(
+    1,
+    Math.min(deferredTotalClusterGpus - 1, deferredPrefillGpus),
+  );
 
   const disaggParams = useMemo(
     () => ({
-      gpuId: params.gpuId,
-      modelId: params.modelId,
-      totalGpus: totalClusterGpus,
+      gpuId: deferredParams.gpuId,
+      modelId: deferredParams.modelId,
+      totalGpus: deferredTotalClusterGpus,
       prefillGpus: safePrefillGpus,
-      weightPrecision: params.weightPrecision,
-      kvPrecision: params.kvPrecision,
-      interconnect,
-      batchSize: params.batchSize,
-      promptTokens: params.promptTokens,
-      outputTokens: params.outputTokens,
-      prefixCacheRatio: params.prefixCacheRatio,
+      weightPrecision: deferredParams.weightPrecision,
+      kvPrecision: deferredParams.kvPrecision,
+      interconnect: deferredInterconnect,
+      batchSize: deferredParams.batchSize,
+      promptTokens: deferredParams.promptTokens,
+      outputTokens: deferredParams.outputTokens,
+      prefixCacheRatio: deferredParams.prefixCacheRatio,
     }),
-    [params, totalClusterGpus, safePrefillGpus, interconnect],
+    [deferredParams, deferredTotalClusterGpus, safePrefillGpus, deferredInterconnect],
   );
 
   const disaggAnalysis = useMemo(
@@ -104,35 +136,45 @@ export function App() {
 
   const queueParams = useMemo(
     () => ({
-      gpuId: params.gpuId,
-      modelId: params.modelId,
-      tensorParallel: params.tensorParallel,
-      weightPrecision: params.weightPrecision,
-      kvPrecision: params.kvPrecision,
-      arrivalRps,
-      promptTokens: params.promptTokens,
-      outputTokens: params.outputTokens,
-      maxBatchSize: params.batchSize,
-      pagedAttention: params.pagedAttention,
-      prefixCacheRatio: params.prefixCacheRatio,
-      speculativeK: params.speculativeK,
-      speculativeAlpha: params.speculativeAlpha,
-      ttftSlaMs,
-      tpotSlaMs,
-      serviceCv,
+      gpuId: deferredParams.gpuId,
+      modelId: deferredParams.modelId,
+      tensorParallel: deferredParams.tensorParallel,
+      weightPrecision: deferredParams.weightPrecision,
+      kvPrecision: deferredParams.kvPrecision,
+      arrivalRps: deferredArrivalRps,
+      promptTokens: deferredParams.promptTokens,
+      outputTokens: deferredParams.outputTokens,
+      maxBatchSize: deferredParams.batchSize,
+      pagedAttention: deferredParams.pagedAttention,
+      prefixCacheRatio: deferredParams.prefixCacheRatio,
+      speculativeK: deferredParams.speculativeK,
+      speculativeAlpha: deferredParams.speculativeAlpha,
+      ttftSlaMs: deferredTtftSlaMs,
+      tpotSlaMs: deferredTpotSlaMs,
+      serviceCv: deferredServiceCv,
     }),
-    [params, arrivalRps, ttftSlaMs, tpotSlaMs, serviceCv],
+    [
+      deferredParams,
+      deferredArrivalRps,
+      deferredTtftSlaMs,
+      deferredTpotSlaMs,
+      deferredServiceCv,
+    ],
   );
 
   const queueAnalysis = useMemo(() => computeQueueSlaAnalysis(queueParams), [queueParams]);
 
   const handleChangeTotalGpus = (n: number) => {
-    setTotalClusterGpus(n);
-    setPrefillGpus((prev) => Math.max(1, Math.min(n - 1, prev)));
+    startTransition(() => {
+      setTotalClusterGpus(n);
+      setPrefillGpus((prev) => Math.max(1, Math.min(n - 1, prev)));
+    });
   };
 
   const handleToggleCutaway = (force?: boolean) => {
-    setCutaway((prev) => (typeof force === 'boolean' ? force : !prev));
+    startTransition(() => {
+      setCutaway((prev) => (typeof force === 'boolean' ? force : !prev));
+    });
   };
 
   const handleSelectActivityPhase = (
@@ -140,33 +182,61 @@ export function App() {
     keepAutoCycle = false,
   ) => {
     const spec = getRooflineActivityPhase(phaseId);
-    setActivityPhase(spec.id);
-    setAttention(spec.coupledAttention);
-    if (!keepAutoCycle) {
-      setAutoCycle(false);
-    }
+    startTransition(() => {
+      setActivityPhase(spec.id);
+      setAttention(spec.coupledAttention);
+      if (!keepAutoCycle) {
+        setAutoCycle(false);
+      }
+    });
   };
 
   const handleToggleAutoCycle = () => {
-    setAutoCycle((prev) => !prev);
+    startTransition(() => {
+      setAutoCycle((prev) => !prev);
+    });
   };
 
   const handleToggleAttentionMode = () => {
-    setAttention((prev) => {
-      const next: AttentionMode = prev === 'flash3' ? 'naive' : 'flash3';
-      setActivityPhase((cur) =>
-        next === 'naive' ? 'naive-gemm' : cur === 'naive-gemm' ? 'sram-tiling' : cur,
-      );
-      return next;
+    startTransition(() => {
+      setAttention((prev) => {
+        const next: AttentionMode = prev === 'flash3' ? 'naive' : 'flash3';
+        setActivityPhase((cur) =>
+          next === 'naive' ? 'naive-gemm' : cur === 'naive-gemm' ? 'sram-tiling' : cur,
+        );
+        return next;
+      });
+    });
+  };
+
+  const handleSelectPresetParams = (presetId: string, nextParams: RooflineParams) => {
+    startTransition(() => {
+      setParams(nextParams);
+      if (presetId === 'b200-nvfp4-llama70b') setArrivalRps(12.0);
+    });
+  };
+
+  const handlePatchParams = (patch: Partial<RooflineParams>) => {
+    startTransition(() => {
+      setParams((p) => ({ ...p, ...patch }));
+    });
+  };
+
+  const handleChangeModule = (nextMod: WorkbenchModule) => {
+    startTransition(() => {
+      setWorkbenchReady(true);
+      setActiveModule(nextMod);
     });
   };
 
   const handleJumpToWorkbench = () => {
-    setWorkbenchReady(true);
-    setCutaway(false);
-    setCameraPreset('hero');
-    setLighting('blackwell');
-    setParams((p) => ({ ...p, pagedAttention: false }));
+    startTransition(() => {
+      setWorkbenchReady(true);
+      setCutaway(false);
+      setCameraPreset('hero');
+      setLighting('blackwell');
+      setParams((p) => ({ ...p, pagedAttention: false }));
+    });
     window.scrollTo({ top: 470, behavior: 'instant' });
   };
 
@@ -336,27 +406,41 @@ export function App() {
 
       <main className="main-container">
         <section className="hero-stage-grid" aria-label="3D GPU Roofline Observatory and Controls">
-          <RooflineObservatoryStage
-            locale={locale}
-            snapshot={snapshot}
-            lighting={lighting}
-            onLightingChange={setLighting}
-            cutaway={cutaway}
-            onToggleCutaway={handleToggleCutaway}
-            cameraPreset={cameraPreset}
-            onCameraPresetChange={setCameraPreset}
-            paused={stagePaused}
-            onTogglePaused={() => setStagePaused((p) => !p)}
-            cameraResetTick={cameraResetTick}
-            onTogglePagedAttention={() =>
-              setParams((p) => ({ ...p, pagedAttention: !p.pagedAttention }))
+          <Suspense
+            fallback={
+              <div
+                className="stage-viewport"
+                style={{ backgroundColor: lighting === 'cleanroom' ? '#e4e9ee' : '#0a0c10' }}
+              >
+                <SiliconSkeleton variant="canvas" label={t.skeletonLoading} />
+              </div>
             }
-            onToggleAttentionMode={handleToggleAttentionMode}
-            activityPhase={activityPhase}
-            autoCycle={autoCycle}
-            onSelectActivityPhase={handleSelectActivityPhase}
-            onToggleAutoCycle={handleToggleAutoCycle}
-          />
+          >
+            <RooflineObservatoryStage
+              locale={locale}
+              snapshot={snapshot}
+              lighting={lighting}
+              onLightingChange={(next) => startTransition(() => setLighting(next))}
+              cutaway={cutaway}
+              onToggleCutaway={handleToggleCutaway}
+              cameraPreset={cameraPreset}
+              onCameraPresetChange={setCameraPreset}
+              paused={stagePaused}
+              onTogglePaused={() => setStagePaused((p) => !p)}
+              cameraResetTick={cameraResetTick}
+              onTogglePagedAttention={() =>
+                startTransition(() =>
+                  setParams((p) => ({ ...p, pagedAttention: !p.pagedAttention })),
+                )
+              }
+              onToggleAttentionMode={handleToggleAttentionMode}
+              activityPhase={activityPhase}
+              autoCycle={autoCycle}
+              onSelectActivityPhase={handleSelectActivityPhase}
+              onToggleAutoCycle={handleToggleAutoCycle}
+              docsOpen={docsOpen}
+            />
+          </Suspense>
 
           <aside className="hero-control-rail" aria-label="Silicon and Kernel Controls">
             <div className="rail-header">
@@ -378,10 +462,7 @@ export function App() {
                     key={preset.id}
                     type="button"
                     className={`preset-chip ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      setParams(preset.params);
-                      if (preset.id === 'b200-nvfp4-llama70b') setArrivalRps(12.0);
-                    }}
+                    onClick={() => handleSelectPresetParams(preset.id, preset.params)}
                     title={preset.summary}
                   >
                     {short}
@@ -398,7 +479,7 @@ export function App() {
                 id="gpu-select"
                 className="select-input"
                 value={params.gpuId}
-                onChange={(e) => setParams((p) => ({ ...p, gpuId: e.target.value as GpuId }))}
+                onChange={(e) => handlePatchParams({ gpuId: e.target.value as GpuId })}
               >
                 {Object.values(GPU_CATALOG).map((gpu) => (
                   <option key={gpu.gpuId} value={gpu.gpuId}>
@@ -416,7 +497,7 @@ export function App() {
                 id="model-select"
                 className="select-input"
                 value={params.modelId}
-                onChange={(e) => setParams((p) => ({ ...p, modelId: e.target.value as ModelId }))}
+                onChange={(e) => handlePatchParams({ modelId: e.target.value as ModelId })}
               >
                 {Object.values(MODEL_CATALOG).map((model) => (
                   <option key={model.modelId} value={model.modelId}>
@@ -439,7 +520,7 @@ export function App() {
                     key={tp}
                     type="button"
                     className={`seg-btn ${params.tensorParallel === tp ? 'active' : ''}`}
-                    onClick={() => setParams((p) => ({ ...p, tensorParallel: tp }))}
+                    onClick={() => handlePatchParams({ tensorParallel: tp })}
                   >
                     TP={tp}
                   </button>
@@ -458,7 +539,7 @@ export function App() {
                     key={prec}
                     type="button"
                     className={`seg-btn ${params.weightPrecision === prec ? 'active-copper' : ''}`}
-                    onClick={() => setParams((p) => ({ ...p, weightPrecision: prec }))}
+                    onClick={() => handlePatchParams({ weightPrecision: prec })}
                   >
                     {prec === 'INT4_AWQ' ? 'INT4' : prec}
                   </button>
@@ -474,14 +555,14 @@ export function App() {
                 <button
                   type="button"
                   className={`seg-btn ${params.pagedAttention ? 'active' : ''}`}
-                  onClick={() => setParams((p) => ({ ...p, pagedAttention: true }))}
+                  onClick={() => handlePatchParams({ pagedAttention: true })}
                 >
                   Paged KV
                 </button>
                 <button
                   type="button"
                   className={`seg-btn ${!params.pagedAttention ? 'active-crimson' : ''}`}
-                  onClick={() => setParams((p) => ({ ...p, pagedAttention: false }))}
+                  onClick={() => handlePatchParams({ pagedAttention: false })}
                 >
                   {locale === 'vi' ? 'Liên tục' : 'Contiguous'}
                 </button>
@@ -490,14 +571,14 @@ export function App() {
                 <button
                   type="button"
                   className={`seg-btn ${attention === 'flash3' ? 'active' : ''}`}
-                  onClick={() => setAttention('flash3')}
+                  onClick={() => startTransition(() => setAttention('flash3'))}
                 >
                   Flash-3
                 </button>
                 <button
                   type="button"
                   className={`seg-btn ${attention === 'naive' ? 'active-crimson' : ''}`}
-                  onClick={() => setAttention('naive')}
+                  onClick={() => startTransition(() => setAttention('naive'))}
                 >
                   Naive N^2
                 </button>
@@ -508,7 +589,7 @@ export function App() {
                     key={kv}
                     type="button"
                     className={`seg-btn ${params.kvPrecision === kv ? 'active' : ''}`}
-                    onClick={() => setParams((p) => ({ ...p, kvPrecision: kv }))}
+                    onClick={() => handlePatchParams({ kvPrecision: kv })}
                   >
                     {kv === 'FP8_E4M3' ? 'KV FP8' : 'KV FP16'}
                   </button>
@@ -527,7 +608,7 @@ export function App() {
                     key={zs}
                     type="button"
                     className={`seg-btn ${zeroStage === zs ? 'active-copper' : ''}`}
-                    onClick={() => setZeroStage(zs)}
+                    onClick={() => startTransition(() => setZeroStage(zs))}
                   >
                     Z-{zs}
                   </button>
@@ -604,26 +685,26 @@ export function App() {
               locale={locale}
               t={t}
               activeModule={activeModule}
-              onChangeModule={setActiveModule}
+              onChangeModule={handleChangeModule}
               params={params}
               analysis={analysis}
               snapshot={snapshot}
               attention={attention}
-              onChangeAttention={setAttention}
+              onChangeAttention={(next) => startTransition(() => setAttention(next))}
               zeroStage={zeroStage}
-              onChangeZeroStage={setZeroStage}
+              onChangeZeroStage={(next) => startTransition(() => setZeroStage(next))}
               disaggParams={disaggParams}
               disaggAnalysis={disaggAnalysis}
               onChangeTotalGpus={handleChangeTotalGpus}
-              onChangePrefillGpus={setPrefillGpus}
-              onChangeInterconnect={setInterconnect}
+              onChangePrefillGpus={(n) => startTransition(() => setPrefillGpus(n))}
+              onChangeInterconnect={(ic) => startTransition(() => setInterconnect(ic))}
               queueParams={queueParams}
               queueAnalysis={queueAnalysis}
               onChangeArrivalRps={setArrivalRps}
               onChangeTtftSla={setTtftSlaMs}
               onChangeTpotSla={setTpotSlaMs}
               onChangeServiceCv={setServiceCv}
-              onSelectPrecision={(prec) => setParams((p) => ({ ...p, weightPrecision: prec }))}
+              onSelectPrecision={(prec) => handlePatchParams({ weightPrecision: prec })}
             />
           </Suspense>
         ) : (

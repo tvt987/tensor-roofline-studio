@@ -6,6 +6,17 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'esnext',
+    modulePreload: {
+      resolveDependencies(_filename, deps) {
+        return deps.filter(
+          (dep) =>
+            !dep.includes('ProjectDocsDrawer') &&
+            !dep.includes('workbench-deep') &&
+            !dep.includes('postprocessing') &&
+            !dep.includes('three-postprocessing'),
+        );
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -13,24 +24,38 @@ export default defineConfig({
           const n = id.split('\\').join('/');
 
           if (
+            n.includes('vite/preload-helper') ||
+            n.includes('preload-helper') ||
             n.includes('node_modules/react/') ||
             n.includes('node_modules/react-dom/') ||
             n.includes('node_modules/scheduler/')
           ) {
             return 'react-vendor';
           }
+          if (
+            n.includes('node_modules/three/examples/jsm/postprocessing/') ||
+            n.includes('node_modules/three/examples/jsm/shaders/')
+          ) {
+            return 'three-postprocessing';
+          }
           if (n.includes('node_modules/three/')) {
             return 'three-vendor';
           }
           if (
-            n.includes('preload-helper') ||
-            n.includes('/src/graphics/') ||
-            n.includes('/src/scene/') ||
-            n.includes('/src/components/RooflineObservatoryStage') ||
             n.includes('/src/engines/rooflineEngine') ||
             n.includes('/src/engines/tensorCorePhysics') ||
             n.includes('/src/engines/observatoryModel') ||
+            n.includes('/src/engines/rooflineActivityDirector') ||
             n.includes('/src/i18n/')
+          ) {
+            return 'studio-core';
+          }
+          if (
+            n.includes('/src/graphics/') ||
+            n.includes('/src/scene/') ||
+            n.includes('/src/components/RooflineObservatoryStage') ||
+            n.includes('/src/engines/rooflineAudioFoley') ||
+            n.includes('/src/engines/rooflineGuidedTour')
           ) {
             return 'observatory-3d';
           }

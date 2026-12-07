@@ -25,6 +25,17 @@ import {
   type RooflineActivityPhaseId,
   type RooflineDirectorState,
 } from '../engines/rooflineActivityDirector';
+import { RooflineAudioFoley } from '../engines/rooflineAudioFoley';
+import {
+  ROOFLINE_GUIDED_TOUR_STOPS,
+  cancelGuidedTour,
+  createIdleTourState,
+  getRooflineTourStop,
+  jumpToGuidedTourStop,
+  startGuidedTour,
+  stepGuidedTour,
+  type GuidedTourRuntimeState,
+} from '../engines/rooflineGuidedTour';
 import type { Locale } from '../i18n/translations';
 
 export interface RooflineObservatoryStageProps {
@@ -45,6 +56,7 @@ export interface RooflineObservatoryStageProps {
   autoCycle: boolean;
   onSelectActivityPhase: (phaseId: RooflineActivityPhaseId, keepAutoCycle?: boolean) => void;
   onToggleAutoCycle: () => void;
+  docsOpen?: boolean;
 }
 
 interface CameraFlight {
@@ -78,6 +90,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   autoCycle,
   onSelectActivityPhase,
   onToggleAutoCycle,
+  docsOpen = false,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fpsReadoutRef = useRef<HTMLSpanElement | null>(null);
@@ -86,6 +99,9 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   const [hoveredPick, setHoveredPick] = useState<ObservatoryPick | null>(null);
   const [hoverCoords, setHoverCoords] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -94,6 +110,9 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
   const controllerRef = useRef<RooflineObservatoryController | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const foleyRef = useRef<RooflineAudioFoley | null>(null);
+  const tourStateRef = useRef<GuidedTourRuntimeState>(createIdleTourState());
+  const prevPhaseForAudioRef = useRef<RooflineActivityPhaseId>(activityPhase);
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -137,7 +156,81 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     toTarget: new THREE.Vector3(),
   });
 
+  const stopGuidedTourGracefully = useCallback(() => {
+    if (!tourStateRef.current.active) return;
+    tourStateRef.current = cancelGuidedTour(tourStateRef.current);
+    setTourActive(false);
+  }, []);
+
+  const handleJumpTourStop = useCallback((stopIdx: number) => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    flightRef.current.active = false;
+    ctrl.autoRotate = false;
+    onToggleCutawayRef.current(false);
+
+    const stop = getRooflineTourStop(stopIdx);
+    tourStateRef.current = jumpToGuidedTourStop(
+      [cam.position.x, cam.position.y, cam.position.z],
+      [ctrl.target.x, ctrl.target.y, ctrl.target.z],
+      stop.index,
+    );
+    setTourActive(true);
+    setTourStopIndex(stop.index);
+    onSelectActivityPhaseRef.current(stop.coupledPhase, false);
+    foleyRef.current?.playTourStopChime(stop.index);
+    runtimeRef.current?.requestImmediateRender();
+  }, []);
+
+  const handleToggleGuidedTour = useCallback(() => {
+    if (tourStateRef.current.active) {
+      stopGuidedTourGracefully();
+      return;
+    }
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    flightRef.current.active = false;
+    ctrl.autoRotate = false;
+    onToggleCutawayRef.current(false);
+
+    const nextTour = startGuidedTour(
+      [cam.position.x, cam.position.y, cam.position.z],
+      [ctrl.target.x, ctrl.target.y, ctrl.target.z],
+      0,
+    );
+    tourStateRef.current = nextTour;
+    const stop = getRooflineTourStop(nextTour.stopIndex);
+    setTourActive(true);
+    setTourStopIndex(stop.index);
+    onSelectActivityPhaseRef.current(stop.coupledPhase, false);
+    foleyRef.current?.playTourStopChime(stop.index);
+    runtimeRef.current?.requestImmediateRender();
+  }, [stopGuidedTourGracefully]);
+
+  const handleToggleSound = useCallback(() => {
+    if (!foleyRef.current) {
+      foleyRef.current = new RooflineAudioFoley();
+    }
+    const foley = foleyRef.current;
+    const nextEnabled = foley.toggle();
+    setSoundEnabled(nextEnabled);
+    if (nextEnabled) {
+      const spec = getRooflineActivityPhase(activityPhaseRef.current);
+      foley.updateTelemetry({
+        arithmeticIntensity: snapshotRef.current.decodeAi,
+        ridgeAi: snapshotRef.current.ridgeAi,
+        attention: snapshotRef.current.attention,
+        phaseId: spec.id,
+        smOccupancyPct: spec.rig.smOccupancyPct,
+      });
+      foley.playPhaseTransition(spec.id, snapshotRef.current.prefillBound === 'COMPUTE_BOUND');
+    }
+  }, []);
+
   const flyToPreset = useCallback((preset: CameraPreset) => {
+    stopGuidedTourGracefully();
     onCameraPresetChangeRef.current(preset);
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
@@ -165,12 +258,13 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     };
     ctrl.autoRotate = preset === 'hero' && !pausedRef.current;
     runtimeRef.current?.requestImmediateRender();
-  }, []);
+  }, [stopGuidedTourGracefully]);
 
   const zoomCameraByFactor = useCallback((factor: number) => {
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
+    stopGuidedTourGracefully();
     flightRef.current.active = false;
     const offset = cam.position.clone().sub(ctrl.target);
     const nextLen = Math.max(4.5, Math.min(26.0, offset.length() * factor));
@@ -178,7 +272,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     cam.position.copy(ctrl.target).add(offset);
     ctrl.update();
     runtimeRef.current?.requestImmediateRender();
-  }, []);
+  }, [stopGuidedTourGracefully]);
 
   const prevPresetRef = useRef<CameraPreset>(cameraPreset);
   useEffect(() => {
@@ -197,9 +291,20 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
 
   useEffect(() => {
     if (controlsRef.current) {
-      controlsRef.current.autoRotate = cameraPreset === 'hero' && !paused;
+      controlsRef.current.autoRotate = cameraPreset === 'hero' && !paused && !tourActive;
     }
-  }, [paused, cameraPreset]);
+  }, [paused, cameraPreset, tourActive]);
+
+  useEffect(() => {
+    foleyRef.current?.setExternalPause(docsOpen);
+  }, [docsOpen]);
+
+  useEffect(() => {
+    return () => {
+      foleyRef.current?.dispose();
+      foleyRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -262,12 +367,14 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     const onControlStart = () => {
       flightRef.current.active = false;
       controls.autoRotate = false;
+      stopGuidedTourGracefully();
     };
     controls.addEventListener('start', onControlStart);
 
     const onModifierWheel = (ev: WheelEvent) => {
       if (ev.ctrlKey || ev.metaKey || ev.altKey) {
         ev.preventDefault();
+        stopGuidedTourGracefully();
         const factor = ev.deltaY > 0 ? 1.1 : 0.91;
         const offset = camera.position.clone().sub(controls.target);
         const nextLen = Math.max(4.5, Math.min(26.0, offset.length() * factor));
@@ -360,14 +467,35 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       activityPhase: activityPhaseRef.current,
     });
 
+    let lastTourWallMs = performance.now();
     runtime.start((dt, elapsedSec) => {
-      const flight = flightRef.current;
-      if (flight.active) {
-        const tRaw = Math.min(1, (performance.now() - flight.startMs) / flight.durationMs);
-        const ease = 1 - Math.pow(1 - tRaw, 3);
-        camera.position.lerpVectors(flight.fromPos, flight.toPos, ease);
-        controls.target.lerpVectors(flight.fromTarget, flight.toTarget, ease);
-        if (tRaw >= 1) flight.active = false;
+      const nowMs = performance.now();
+      const tourWallDt = Math.min(0.45, Math.max(0.001, (nowMs - lastTourWallMs) * 0.001));
+      lastTourWallMs = nowMs;
+
+      if (tourStateRef.current.active) {
+        const steppedTour = stepGuidedTour(
+          tourStateRef.current,
+          tourWallDt,
+          camera.position,
+          controls.target,
+          pausedRef.current,
+        );
+        tourStateRef.current = steppedTour.state;
+        if (steppedTour.stopChanged) {
+          setTourStopIndex(steppedTour.stop.index);
+          onSelectActivityPhaseRef.current(steppedTour.stop.coupledPhase, false);
+          foleyRef.current?.playTourStopChime(steppedTour.stop.index);
+        }
+      } else {
+        const flight = flightRef.current;
+        if (flight.active) {
+          const tRaw = Math.min(1, (nowMs - flight.startMs) / flight.durationMs);
+          const ease = 1 - Math.pow(1 - tRaw, 3);
+          camera.position.lerpVectors(flight.fromPos, flight.toPos, ease);
+          controls.target.lerpVectors(flight.fromTarget, flight.toTarget, ease);
+          if (tRaw >= 1) flight.active = false;
+        }
       }
       controls.update();
       const stepped = stepRooflineActivityDirector(
@@ -379,6 +507,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       if (stepped.phaseChanged) {
         onSelectActivityPhaseRef.current(stepped.phase.id, true);
       }
+      foleyRef.current?.tick(dt, pausedRef.current);
       controller.updateFrame(dt, elapsedSec, pausedRef.current);
     });
 
@@ -397,7 +526,7 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
       cameraRef.current = null;
       controlsRef.current = null;
     };
-  }, [flyToPreset]);
+  }, [flyToPreset, stopGuidedTourGracefully]);
 
   useEffect(() => {
     const controller = controllerRef.current;
@@ -414,9 +543,32 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
     runtime.requestImmediateRender();
   }, [snapshot, lighting, cutaway, selectedBlock, activityPhase]);
 
+  useEffect(() => {
+    const foley = foleyRef.current;
+    const spec = getRooflineActivityPhase(activityPhase);
+    if (foley) {
+      foley.updateTelemetry({
+        arithmeticIntensity: snapshot.decodeAi,
+        ridgeAi: snapshot.ridgeAi,
+        attention: snapshot.attention,
+        phaseId: spec.id,
+        smOccupancyPct: spec.rig.smOccupancyPct,
+      });
+      if (prevPhaseForAudioRef.current !== activityPhase) {
+        foley.playPhaseTransition(spec.id, snapshot.prefillBound === 'COMPUTE_BOUND');
+      }
+    }
+    prevPhaseForAudioRef.current = activityPhase;
+  }, [snapshot, activityPhase]);
+
   const activePhaseSpec = useMemo(
     () => getRooflineActivityPhase(activityPhase),
     [activityPhase],
+  );
+
+  const activeTourStop = useMemo(
+    () => getRooflineTourStop(tourStopIndex),
+    [tourStopIndex],
   );
 
   const activeCallout = useMemo(() => {
@@ -606,6 +758,101 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
               {locale === 'vi' ? 'Phòng sạch' : 'Light Mode'}
             </button>
           </div>
+
+          <button
+            type="button"
+            data-testid="stage-tour-btn"
+            onClick={handleToggleGuidedTour}
+            aria-pressed={tourActive}
+            className="stage-chip-btn stage-icon-pill"
+            style={{
+              backgroundColor: tourActive ? '#22d3ee' : hudBg,
+              borderColor: tourActive ? '#22d3ee' : hudBorder,
+              color: tourActive ? '#051018' : hudText,
+            }}
+            title={
+              locale === 'vi'
+                ? 'Chuyến tham quan camera 4 điểm dừng (kéo chuột để dừng)'
+                : '4-Stop Guided Cinematic Camera Tour (drag canvas to cancel)'
+            }
+          >
+            <svg
+              className="stage-pill-svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="3 11 22 2 13 21 11 13 3 11" />
+            </svg>
+            <span>
+              {tourActive
+                ? locale === 'vi'
+                  ? `Tham Quan ${activeTourStop.index + 1}/4`
+                  : `Tour ${activeTourStop.index + 1}/4`
+                : locale === 'vi'
+                  ? 'Tham Quan'
+                  : 'Tour'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="stage-sound-btn"
+            onClick={handleToggleSound}
+            aria-pressed={soundEnabled}
+            className="stage-chip-btn stage-icon-pill"
+            style={{
+              backgroundColor: soundEnabled ? 'rgba(6, 78, 59, 0.92)' : hudBg,
+              borderColor: soundEnabled ? '#19e3a1' : hudBorder,
+              color: soundEnabled ? '#a7f3d0' : hudText,
+            }}
+            title={
+              locale === 'vi'
+                ? 'Âm thanh tổng hợp Web Audio cho đài GPU (mặc định tắt)'
+                : 'Opt-in Procedural Web Audio GPU Observatory Foley (muted by default)'
+            }
+          >
+            <svg
+              className="stage-pill-svg"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              {soundEnabled ? (
+                <>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </>
+              ) : (
+                <>
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                  <line x1="16" y1="9" x2="22" y2="15" />
+                </>
+              )}
+            </svg>
+            <span>
+              {locale === 'vi'
+                ? soundEnabled
+                  ? 'Âm Thanh: BẬT'
+                  : 'Âm Thanh: TẮT'
+                : soundEnabled
+                  ? 'Sound: ON'
+                  : 'Sound: OFF'}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -806,6 +1053,46 @@ export const RooflineObservatoryStage: React.FC<RooflineObservatoryStageProps> =
           {snapshot.gpuLabel} · {locale === 'vi' ? 'Đỉnh' : 'Ridge'} {Math.round(snapshot.ridgeAi)} FLOP/B · ZeRO-{snapshot.zeroStage} {snapshot.zeroColumn.totalGb.toFixed(0)}G
         </span>
       </div>
+
+      {tourActive && (
+        <div
+          data-testid="stage-tour-banner"
+          className="stage-tour-banner hide-mobile"
+          style={{ backgroundColor: hudBg, borderColor: '#22d3ee', color: hudText }}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="stage-tour-head">
+            <span className="stage-tour-badge">
+              {locale === 'vi' ? `ĐIỂM DỪNG ${activeTourStop.code}/04` : `TOUR STOP ${activeTourStop.code}/04`}
+            </span>
+            <div className="stage-tour-dots" role="group" aria-label="Guided tour stops">
+              {ROOFLINE_GUIDED_TOUR_STOPS.map((stop) => (
+                <button
+                  key={stop.id}
+                  type="button"
+                  data-testid={`stage-tour-stop-${stop.index}`}
+                  onClick={() => handleJumpTourStop(stop.index)}
+                  className={`stage-tour-dot-btn ${stop.index === activeTourStop.index ? 'active' : ''}`}
+                  style={{
+                    backgroundColor: stop.index === activeTourStop.index ? '#22d3ee' : 'transparent',
+                    borderColor: stop.index === activeTourStop.index ? '#22d3ee' : hudBorder,
+                    color: stop.index === activeTourStop.index ? '#051018' : hudText,
+                  }}
+                >
+                  {stop.code}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="stage-tour-title">
+            {locale === 'vi' ? activeTourStop.titleVi : activeTourStop.titleEn}
+          </div>
+          <div className="stage-tour-caption" style={{ color: hudMuted }}>
+            {locale === 'vi' ? activeTourStop.captionVi : activeTourStop.captionEn}
+          </div>
+        </div>
+      )}
 
       <div
         className="stage-zoom-bar"

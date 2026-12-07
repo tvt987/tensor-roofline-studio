@@ -35,3 +35,11 @@ export {
 } from './studioStageRuntime';
 
 export { applyWorldBoxUVs, createContactShadowTexture } from './geometryUtils';
+
+export {
+  isIntegratedOrSoftwareGpu,
+  shouldEnableLazyBloom,
+  createLazyBloomComposer,
+  type LazyBloomComposerHandle,
+  type LazyBloomComposerOptions,
+} from './lazyPostProcessing';
